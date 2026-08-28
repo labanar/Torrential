@@ -19,7 +19,7 @@ public class UdpTrackerClient()
         var uri = new Uri(request.Url);
         using var client = new UdpClient(uri.Host, uri.Port);
         var connectionResponse = SendConnectRequest(client);
-        var announceResponse = SendAnnounceRequest(client, connectionResponse.ConnectionId, connectionResponse.TransactionId, request.InfoHash, request.PeerId, 0, 0, 0, 2, 0, 0, request.NumWant, 0);
+        var announceResponse = SendAnnounceRequest(client, connectionResponse.ConnectionId, connectionResponse.TransactionId, request.InfoHash, request.PeerId, 0, 0, 0, 2, 0, 0, request.NumWant, (ushort)request.Port);
         return Task.FromResult(announceResponse);
     }
 
@@ -45,21 +45,10 @@ public class UdpTrackerClient()
         return UdpConnectionResponse.Success(transactionId, connectionId);
     }
 
-    private AnnounceResponse SendAnnounceRequest(UdpClient client, long connectionId, int transactionId, InfoHash infoHash, PeerId peerId, long downloaded, long left, long uploaded, int @event, int ipAddress, int key, int num_want, short port)
+    private AnnounceResponse SendAnnounceRequest(UdpClient client, long connectionId, int transactionId, InfoHash infoHash, PeerId peerId, long downloaded, long left, long uploaded, int @event, int ipAddress, int key, int num_want, ushort port)
     {
         Span<byte> buffer = stackalloc byte[98];
-        buffer[..8].TryWriteBigEndian(connectionId);
-        buffer[8..].TryWriteBigEndian(1);
-        infoHash.CopyTo(buffer[16..]);
-        peerId.CopyTo(buffer[36..]);
-        buffer[56..].TryWriteBigEndian(downloaded);
-        buffer[64..].TryWriteBigEndian(left);
-        buffer[72..].TryWriteBigEndian(uploaded);
-        buffer[80..].TryWriteBigEndian(@event);
-        buffer[84..].TryWriteBigEndian(0);      //This is where you would send you IPv4 address
-        buffer[88..].TryWriteBigEndian(key);
-        buffer[92..].TryWriteBigEndian(num_want);
-        buffer[96..].TryWriteBigEndian(port);
+        WriteAnnouncePacket(buffer, connectionId, infoHash, peerId, downloaded, left, uploaded, @event, key, num_want, port);
 
         client.Send(buffer);
         IPEndPoint endPoint = null;
@@ -100,6 +89,22 @@ public class UdpTrackerClient()
         return resp;
     }
 
+
+    internal static void WriteAnnouncePacket(Span<byte> buffer, long connectionId, InfoHash infoHash, PeerId peerId, long downloaded, long left, long uploaded, int @event, int key, int numWant, ushort port)
+    {
+        buffer[..8].TryWriteBigEndian(connectionId);
+        buffer[8..].TryWriteBigEndian(1);
+        infoHash.CopyTo(buffer[16..]);
+        peerId.CopyTo(buffer[36..]);
+        buffer[56..].TryWriteBigEndian(downloaded);
+        buffer[64..].TryWriteBigEndian(left);
+        buffer[72..].TryWriteBigEndian(uploaded);
+        buffer[80..].TryWriteBigEndian(@event);
+        buffer[84..].TryWriteBigEndian(0);      //This is where you would send you IPv4 address
+        buffer[88..].TryWriteBigEndian(key);
+        buffer[92..].TryWriteBigEndian(numWant);
+        buffer[96..].TryWriteBigEndian(port);
+    }
 
     internal enum UdpConnectionError
     {

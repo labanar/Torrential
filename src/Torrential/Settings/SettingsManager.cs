@@ -9,8 +9,19 @@ namespace Torrential.Settings
         public async ValueTask<FileSettings> GetFileSettings() => await GetSettingsSection(f => f.FileSettings);
         public async ValueTask SaveFileSettings(FileSettings settings) => await SaveSettingsSection(f => f.FileSettings, settings);
 
+        /// <summary>
+        /// Raised after TcpListenerSettings are persisted. Lets the TCP peer
+        /// listener rebind immediately instead of waiting for the next inbound
+        /// connection.
+        /// </summary>
+        public event Action? TcpListenerSettingsChanged;
+
         public async ValueTask<TcpListenerSettings> GetTcpListenerSettings() => await GetSettingsSection(f => f.TcpListenerSettings);
-        public async ValueTask SaveTcpListenerSettings(TcpListenerSettings settings) => await SaveSettingsSection(f => f.TcpListenerSettings, settings);
+        public async ValueTask SaveTcpListenerSettings(TcpListenerSettings settings)
+        {
+            await SaveSettingsSection(f => f.TcpListenerSettings, settings);
+            TcpListenerSettingsChanged?.Invoke();
+        }
 
         public async ValueTask<ConnectionSettings> GetConnectionSettings() => await GetSettingsSection(f => f.ConnectionSettings);
         public async ValueTask SaveConnectionSettings(ConnectionSettings settings) => await SaveSettingsSection(f => f.ConnectionSettings, settings);

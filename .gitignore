@@ -367,3 +367,6 @@ FodyWeavers.xsd
 /src/Torrential.Web/torrential.db-wal
 /src/Torrential.Web/torrential.db
 /.claude/settings.local.json
+
+# VPN sidecar secrets (docs/vpn.md): tunnel configs and control-server auth
+/vpn/

@@ -22,7 +22,7 @@ public class UdpTrackerClient()
         var uri = new Uri(request.Url);
         using var client = new UdpClient(uri.Host, uri.Port);
         var connectionResponse = SendConnectRequest(client);
-        var announceResponse = SendAnnounceRequest(client, connectionResponse.ConnectionId, connectionResponse.TransactionId, request.InfoHash, request.PeerId, 0, 0, 0, 2, 0, 0, request.NumWant, 0);
+        var announceResponse = SendAnnounceRequest(client, connectionResponse.ConnectionId, connectionResponse.TransactionId, request.InfoHash, request.PeerId, 0, 0, 0, 2, 0, 0, request.NumWant, (ushort)request.Port);
         return Task.FromResult(announceResponse);
     }
 
@@ -48,7 +48,7 @@ public class UdpTrackerClient()
         return UdpConnectionResponse.Success(transactionId, connectionId);
     }
 
-    private AnnounceResponse SendAnnounceRequest(UdpClient client, long connectionId, int transactionId, InfoHash infoHash, PeerId peerId, long downloaded, long left, long uploaded, int @event, int ipAddress, int key, int num_want, short port)
+    private AnnounceResponse SendAnnounceRequest(UdpClient client, long connectionId, int transactionId, InfoHash infoHash, PeerId peerId, long downloaded, long left, long uploaded, int @event, int ipAddress, int key, int num_want, ushort port)
     {
         Span<byte> buffer = stackalloc byte[98];
         buffer[..8].TryWriteBigEndian(connectionId);

@@ -52,4 +52,7 @@ public static class BitConverterExtensions
 
     public static bool TryWriteBigEndian(this Span<byte> buffer, uint value)
         => BinaryPrimitives.TryWriteUInt32BigEndian(buffer, value);
+
+    public static bool TryWriteBigEndian(this Span<byte> buffer, ushort value)
+        => BinaryPrimitives.TryWriteUInt16BigEndian(buffer, value);
 }

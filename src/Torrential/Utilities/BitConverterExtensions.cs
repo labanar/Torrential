@@ -65,6 +65,20 @@ public static class BitConverterExtensions
         return buffer.ReadBigEndianInt64();
     }
 
+    public static bool TryWriteBigEndian(this Span<byte> buffer, ushort value)
+    {
+        if (buffer.Length < 2)
+            return false;
+
+        if (!BitConverter.TryWriteBytes(buffer[..2], value))
+            return false;
+
+        if (BitConverter.IsLittleEndian)
+            buffer[..2].Reverse();
+
+        return true;
+    }
+
     public static bool TryWriteBigEndian(this Span<byte> buffer, int value)
     {
         if (buffer.Length < 4)

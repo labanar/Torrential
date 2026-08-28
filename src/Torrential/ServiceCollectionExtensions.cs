@@ -9,6 +9,7 @@ using Torrential.Torrents;
 using Torrential.Trackers;
 using Torrential.Trackers.Http;
 using Torrential.Trackers.Udp;
+using Torrential.Vpn;
 
 namespace Torrential;
 
@@ -71,6 +72,10 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<AnnounceService>();
         services.AddHostedService<SeedTimeEnforcementService>();
         services.AddHostedService<TcpPeerListenerBackgroundService>();
+
+        services.AddSingleton(GluetunOptions.FromEnvironment());
+        services.AddHttpClient(GluetunPortForwardService.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHostedService<GluetunPortForwardService>();
 
         services.AddSingleton<IPostDownloadAction, FileCopyPostDownloadAction>();
     }
