@@ -1,0 +1,7 @@
+# Visual Studio-only override, wired in via docker-compose.dcproj — plain
+# `docker compose up` never loads it. Keeps the Playwright test-runner
+# container out of the F5 startup sequence; run it explicitly with:
+#   docker compose --profile e2e up playwright
+services:
+  playwright:
+    profiles: ["e2e"]

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup Label="Globals">
+    <ProjectVersion>2.1</ProjectVersion>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <ProjectGuid>2ad331f6-3d2a-4489-a6b4-a0072d2c715d</ProjectGuid>
+    <DockerComposeProjectName>torrential</DockerComposeProjectName>
+    <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
+    <DockerServiceName>app</DockerServiceName>
+    <DockerServiceUrl>http://localhost:8080</DockerServiceUrl>
+    <!-- docker-compose.vs.yml keeps the Playwright test-runner container out of F5. -->
+    <AdditionalComposeFilePaths>docker-compose.vs.yml</AdditionalComposeFilePaths>
+  </PropertyGroup>
+  <!-- VPN mode turns on automatically once the operator drops a tunnel config
+       at vpn/wg0.conf (see docs/vpn.md). -->
+  <PropertyGroup Condition="Exists('vpn/wg0.conf')">
+    <AdditionalComposeFilePaths>docker-compose.vs.yml;docker-compose.vpn.yml</AdditionalComposeFilePaths>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include=".dockerignore" />
+    <None Include="docker-compose.yml" />
+    <None Include="docker-compose.vs.yml" />
+    <None Include="docker-compose.vpn.yml" />
+  </ItemGroup>
+</Project>

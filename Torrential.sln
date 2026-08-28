@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Torrential.Core.Tests", "te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Torrential.Extensions.Indexing", "src\Torrential.Extensions.Indexing\Torrential.Extensions.Indexing.csproj", "{B7A1D08E-5F42-4C5A-9E2B-6D8F3A4C1E72}"
 EndProject
+Project("{E53339B2-1760-4266-BCC7-CA923CBCF16C}") = "docker-compose", "docker-compose.dcproj", "{2AD331F6-3D2A-4489-A6B4-A0072D2C715D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +59,8 @@ Global
 		{B7A1D08E-5F42-4C5A-9E2B-6D8F3A4C1E72}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B7A1D08E-5F42-4C5A-9E2B-6D8F3A4C1E72}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B7A1D08E-5F42-4C5A-9E2B-6D8F3A4C1E72}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AD331F6-3D2A-4489-A6B4-A0072D2C715D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2AD331F6-3D2A-4489-A6B4-A0072D2C715D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
