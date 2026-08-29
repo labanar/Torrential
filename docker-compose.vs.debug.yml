@@ -1,0 +1,12 @@
+# Merged by Visual Studio ONLY for F5/Ctrl+F5 fast-mode launches (never used by
+# `docker compose` on the CLI or in CI).
+#
+# The app's healthcheck curls the API, but under the VS debugger the container
+# idles until VS launches the process inside it — so the healthcheck can never
+# go green before launch and VS would treat the service as failed. Nothing in
+# the default profile depends on app health (only the e2e playwright profile,
+# which VS doesn't start), so disable it for debug sessions.
+services:
+  app:
+    healthcheck:
+      disable: true

@@ -53,9 +53,8 @@ services:
       dockerfile: src/Torrential.Web/Dockerfile
     network_mode: "service:gluetun"
     volumes:
-      # Settings DB, torrent metadata, bitfields, and downloads all live here.
-      # Point APP_DATA_DIR at an existing data folder to carry state over.
-      - ${APP_DATA_DIR:-./data}:/app/data
+      - ${APP_DATA_DIR}:/app/data
+      - ${MEDIA_DATA_DIR}:/media/data
     environment:
       - APP_DATA_PATH=/app/data
       # Presence of the URL enables the port-forward poller.

@@ -28,3 +28,13 @@ Use these screenshots to verify UI changes look correct before considering work 
 ## Screenshot Verification
 
 After making UI changes, take screenshots and review them visually using the Read tool on the PNG files in `test/Torrential.E2E/screenshots/`. The `detail-pane-screenshot.spec.ts` test mocks API responses to render torrents with the detail pane open — use this to verify components that require data (progress bars, peer lists, etc.).
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown: issues live as files under `.scratch/<feature>/` in this repo. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

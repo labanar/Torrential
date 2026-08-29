@@ -6,10 +6,16 @@
     <DockerComposeProjectName>torrential</DockerComposeProjectName>
     <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
     <DockerServiceName>app</DockerServiceName>
-    <DockerServiceUrl>http://localhost:8080</DockerServiceUrl>
+    <DockerServiceUrl>http://localhost:8082</DockerServiceUrl>
+    <!-- Required: without this VS ignores depends_on/healthcheck and fails with
+         "Can not find the container for the service 'app'" (needs VS 17.13+). -->
+    <DependencyAwareStart>True</DependencyAwareStart>
   </PropertyGroup>
   <ItemGroup>
     <None Include=".dockerignore" />
     <None Include="docker-compose.yml" />
+    <None Include="docker-compose.vs.debug.yml">
+      <DependentUpon>docker-compose.yml</DependentUpon>
+    </None>
   </ItemGroup>
 </Project>
