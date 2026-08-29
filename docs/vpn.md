@@ -26,6 +26,7 @@ to `docker-compose.yml`:
 | `VPN_PORT_FORWARDING_PROVIDER` | empty | one of `private internet access`, `protonvpn`, `perfect privacy`, `privatevpn` (gluetun's supported set in custom mode; PIA additionally needs `SERVER_NAMES`) |
 | `GLUETUN_API_KEY` | empty | API key the app sends as `X-API-Key`; must match the [auth template](#port-forwarding) |
 | `APP_DATA_DIR` | `./data` | Host folder mounted at `/app/data` (settings DB, torrent metadata, bitfields, downloads). Point it at an existing data folder to carry state over. |
+| `WEB_UI_PORT` | `8080` | Host port the web UI publishes on (container side stays 8080). Set it when another service already uses 8080. |
 
 ## Quick start (WireGuard)
 

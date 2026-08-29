@@ -42,7 +42,10 @@ services:
       # Control-server auth — required for the port-forward poller (docs/vpn.md).
       - ./vpn/auth-config.toml:/gluetun/auth/config.toml:ro
     ports:
-      - "8080:8080"   # web UI publishes here; the app has no network of its own
+      # Web UI publishes here; the app has no network of its own. Host side is
+      # configurable (WEB_UI_PORT) — the container side stays 8080 to match
+      # FIREWALL_INPUT_PORTS and the app's healthcheck.
+      - "${WEB_UI_PORT:-8080}:8080"
 
   app:
     build:
