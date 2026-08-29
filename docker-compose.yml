@@ -1,25 +1,78 @@
+# The full Torrential stack: a gluetun VPN sidecar (WireGuard/OpenVPN custom
+# mode) and the app sharing its network namespace. See docs/vpn.md for setup,
+# kill-switch semantics, and port forwarding.
+#
+# Requires the operator's tunnel config at ./vpn/wg0.conf before first start.
+#
+#   docker compose up -d
+#
+# The Playwright test-runner sits behind the "e2e" profile so it is not part
+# of the normal startup sequence:
+#   docker compose --profile e2e up playwright
 services:
+  gluetun:
+    image: qmcgaw/gluetun:v3
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - VPN_SERVICE_PROVIDER=custom
+      - VPN_TYPE=${VPN_TYPE:-wireguard}
+      # OpenVPN legacy mode only (ignored under wireguard):
+      - OPENVPN_CUSTOM_CONFIG=/gluetun/custom.conf
+      - OPENVPN_USER=${OPENVPN_USER:-}
+      - OPENVPN_PASSWORD=${OPENVPN_PASSWORD:-}
+      # Kill switch (docs: docs/vpn.md). Gluetun's firewall is ON by default;
+      # this is the only disable knob it has, and OFF removes ALL rules.
+      - FIREWALL_ENABLED_DISABLING_IT_SHOOTS_YOU_IN_YOUR_FOOT=${VPN_KILLSWITCH:-on}
+      # LAN exception: return path for LAN clients hitting the web UI.
+      # Must not overlap the tunnel subnet.
+      - FIREWALL_OUTBOUND_SUBNETS=${LAN_SUBNET:-192.168.0.0/16}
+      - FIREWALL_INPUT_PORTS=8080
+      # Dynamic inbound port forwarding (off unless a provider is named;
+      # only pia / protonvpn / perfect privacy / privatevpn have negotiation code).
+      - VPN_PORT_FORWARDING=${VPN_PORT_FORWARDING:-off}
+      - VPN_PORT_FORWARDING_PROVIDER=${VPN_PORT_FORWARDING_PROVIDER:-}
+    volumes:
+      # WireGuard mode: the operator's tunnel config. Endpoint MUST be an IP, not a hostname.
+      - ./vpn/wg0.conf:/gluetun/wireguard/wg0.conf:ro
+      # OpenVPN legacy mode: uncomment and drop the .ovpn next to it.
+      # - ./vpn/custom.conf:/gluetun/custom.conf:ro
+      # Control-server auth — required for the port-forward poller (docs/vpn.md).
+      - ./vpn/auth-config.toml:/gluetun/auth/config.toml:ro
+    ports:
+      - "8080:8080"   # web UI publishes here; the app has no network of its own
+
   app:
     build:
       context: .
       dockerfile: src/Torrential.Web/Dockerfile
+    network_mode: "service:gluetun"
     environment:
       - APP_DATA_PATH=/app/data
-    ports:
-      - "8080:8080"
+      # Presence of the URL enables the port-forward poller.
+      - GLUETUN_CONTROL_URL=http://127.0.0.1:8000
+      - GLUETUN_API_KEY=${GLUETUN_API_KEY:-}
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8080/torrents"]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 15s
+    depends_on:
+      gluetun:
+        condition: service_healthy   # unconditional — kept even with VPN_KILLSWITCH=off
 
   playwright:
+    profiles: ["e2e"]
     build:
       context: test/Torrential.E2E/
       dockerfile: Dockerfile
     environment:
-      - BASE_URL=http://app:8080
+      # The app lives in gluetun's network namespace, so it is reached
+      # through the gluetun service name.
+      - BASE_URL=http://gluetun:8080
       - SCREENSHOT_DIR=/app/screenshots
     volumes:
       - ./test/Torrential.E2E/screenshots:/app/screenshots

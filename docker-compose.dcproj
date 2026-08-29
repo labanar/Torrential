@@ -7,18 +7,9 @@
     <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
     <DockerServiceName>app</DockerServiceName>
     <DockerServiceUrl>http://localhost:8080</DockerServiceUrl>
-    <!-- docker-compose.vs.yml keeps the Playwright test-runner container out of F5. -->
-    <AdditionalComposeFilePaths>docker-compose.vs.yml</AdditionalComposeFilePaths>
-  </PropertyGroup>
-  <!-- VPN mode turns on automatically once the operator drops a tunnel config
-       at vpn/wg0.conf (see docs/vpn.md). -->
-  <PropertyGroup Condition="Exists('vpn/wg0.conf')">
-    <AdditionalComposeFilePaths>docker-compose.vs.yml;docker-compose.vpn.yml</AdditionalComposeFilePaths>
   </PropertyGroup>
   <ItemGroup>
     <None Include=".dockerignore" />
     <None Include="docker-compose.yml" />
-    <None Include="docker-compose.vs.yml" />
-    <None Include="docker-compose.vpn.yml" />
   </ItemGroup>
 </Project>

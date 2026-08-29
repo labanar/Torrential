@@ -1,17 +1,20 @@
 # VPN-routed torrent traffic (gluetun sidecar)
 
-`docker-compose.vpn.yml` routes **all** of the app container's traffic through a
-WireGuard (preferred) or OpenVPN (legacy) tunnel using a
-[gluetun](https://github.com/qdm12/gluetun) sidecar. The base
-`docker-compose.yml` is untouched — non-VPN deployments keep working with no
-changes.
+`docker-compose.yml` runs the full stack: a
+[gluetun](https://github.com/qdm12/gluetun) sidecar carrying a WireGuard
+(preferred) or OpenVPN (legacy) tunnel, and the app sharing its network
+namespace so **all** of the app's traffic goes through the tunnel. A tunnel
+config at `./vpn/wg0.conf` is required before first start.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+docker compose up -d
 ```
 
+The stack can also be started from Visual Studio: set the `docker-compose`
+project as the startup project and F5.
+
 All operator knobs are compose-substitution variables set in a `.env` file next
-to the compose files:
+to `docker-compose.yml`:
 
 | Var | Default | Meaning |
 |---|---|---|
@@ -29,8 +32,8 @@ to the compose files:
 2. Gluetun requires the `Endpoint` to be an **IP address, not a hostname** —
    resolve it first (`nslookup <endpoint-hostname>`) and edit the config.
 3. Place the config at `./vpn/wg0.conf`.
-4. Create `.env` next to the compose files (at minimum set `LAN_SUBNET` if your
-   LAN is not in `192.168.0.0/16`):
+4. Create `.env` next to `docker-compose.yml` (at minimum set `LAN_SUBNET` if
+   your LAN is not in `192.168.0.0/16`):
 
    ```dotenv
    LAN_SUBNET=192.168.1.0/24
@@ -39,7 +42,7 @@ to the compose files:
 5. Start:
 
    ```bash
-   docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+   docker compose up -d
    ```
 
 The app waits for a healthy tunnel before starting, and the web UI stays
@@ -48,7 +51,7 @@ reachable from your LAN at `http://<host>:8080`.
 ## OpenVPN (legacy)
 
 1. Place your provider's `.ovpn` file at `./vpn/custom.conf`.
-2. Uncomment the `./vpn/custom.conf` mount in `docker-compose.vpn.yml`.
+2. Uncomment the `./vpn/custom.conf` mount in `docker-compose.yml`.
 3. In `.env`:
 
    ```dotenv
@@ -113,18 +116,25 @@ backoff. Outbound-only torrenting keeps working regardless.
 
 ## Migration for existing deployments
 
-Add the override flag to your `up` command — nothing else changes:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
-```
-
+The VPN sidecar is now part of the base `docker-compose.yml`, so an existing
+deployment needs a tunnel config at `./vpn/wg0.conf` (and a `.env` if your LAN
+isn't in `192.168.0.0/16`) before its next `docker compose up -d`.
 `APP_DATA_PATH` data, the settings DB, and the web UI port all carry over. With
 port forwarding on, the peer listen port setting will be overwritten by the
-forwarded port. Note the last VPN-assigned port persists in settings after the
-override is removed (harmless — change it in settings if you care).
+forwarded port; the last VPN-assigned port persists in settings if you later
+remove the VPN (harmless — change it in settings if you care).
 
-Reverting = drop the override flag from the `up` command.
+## E2E test-runner
+
+The Playwright container sits behind the `e2e` compose profile so it is not
+part of the normal startup sequence (including Visual Studio F5). Run it with:
+
+```bash
+docker compose --profile e2e up playwright
+```
+
+It reaches the app via `http://gluetun:8080` (the app lives in gluetun's
+network namespace).
 
 ## Verification
 
