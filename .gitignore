@@ -370,3 +370,7 @@ FodyWeavers.xsd
 
 # VPN sidecar secrets (docs/vpn.md): tunnel configs and control-server auth
 /vpn/
+
+# Operator config (LAN subnet, gluetun API key, data dir) and default app data
+/.env
+/data/

@@ -25,6 +25,7 @@ to `docker-compose.yml`:
 | `VPN_PORT_FORWARDING` | `off` | `on` to negotiate an inbound port |
 | `VPN_PORT_FORWARDING_PROVIDER` | empty | one of `private internet access`, `protonvpn`, `perfect privacy`, `privatevpn` (gluetun's supported set in custom mode; PIA additionally needs `SERVER_NAMES`) |
 | `GLUETUN_API_KEY` | empty | API key the app sends as `X-API-Key`; must match the [auth template](#port-forwarding) |
+| `APP_DATA_DIR` | `./data` | Host folder mounted at `/app/data` (settings DB, torrent metadata, bitfields, downloads). Point it at an existing data folder to carry state over. |
 
 ## Quick start (WireGuard)
 
@@ -119,7 +120,11 @@ backoff. Outbound-only torrenting keeps working regardless.
 The VPN sidecar is now part of the base `docker-compose.yml`, so an existing
 deployment needs a tunnel config at `./vpn/wg0.conf` (and a `.env` if your LAN
 isn't in `192.168.0.0/16`) before its next `docker compose up -d`.
-`APP_DATA_PATH` data, the settings DB, and the web UI port all carry over. With
+Set `APP_DATA_DIR` in `.env` to your existing data folder so the settings DB
+and torrents carry over. Data written by a **native (non-Docker) install**
+contains absolute host paths in the settings DB (`Settings` and `Torrents`
+tables); rewrite them to `/app/data/...` once before first Docker start, or
+re-point the paths in the web UI settings. With
 port forwarding on, the peer listen port setting will be overwritten by the
 forwarded port; the last VPN-assigned port persists in settings if you later
 remove the VPN (harmless — change it in settings if you care).
