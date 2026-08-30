@@ -53,6 +53,7 @@ export function TorrentFilePreviewModal({
     return (bytes / Math.pow(1024, i)).toFixed(2) + " " + sizes[i];
   };
 
+  const isMagnet = preview?.isMagnet ?? false;
   const totalFiles = preview?.files.length ?? 0;
   const hasSomeSelected = selectedFileIds.length > 0;
   const hasAllSelected = totalFiles > 0 && selectedFileIds.length === totalFiles;
@@ -100,47 +101,62 @@ export function TorrentFilePreviewModal({
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-3xl overflow-hidden">
         <DialogHeader>
-          <DialogTitle>Choose Files to Download</DialogTitle>
+          <DialogTitle>{isMagnet ? "Add Magnet Link" : "Choose Files to Download"}</DialogTitle>
         </DialogHeader>
 
         <div className="grid gap-4">
           <div>
             <p className="truncate text-base font-semibold">{preview?.name}</p>
             <p className="text-sm text-muted-foreground">
-              {preview ? `${selectedFileIds.length} of ${preview.files.length} selected` : ""}
+              {preview
+                ? isMagnet
+                  ? "Magnet link — name and files appear once metadata arrives"
+                  : `${selectedFileIds.length} of ${preview.files.length} selected`
+                : ""}
             </p>
           </div>
 
-          <Label className="flex items-center gap-2">
-            <Checkbox
-              checked={hasSomeSelected && !hasAllSelected ? "indeterminate" : hasAllSelected}
-              onCheckedChange={() => onToggleAllFiles()}
-              disabled={totalFiles === 0}
-            />
-            <span>{hasAllSelected ? "Deselect All" : "Select All"}</span>
-          </Label>
+          {!isMagnet && (
+            <>
+              <Label className="flex items-center gap-2">
+                <Checkbox
+                  checked={hasSomeSelected && !hasAllSelected ? "indeterminate" : hasAllSelected}
+                  onCheckedChange={() => onToggleAllFiles()}
+                  disabled={totalFiles === 0}
+                />
+                <span>{hasAllSelected ? "Deselect All" : "Select All"}</span>
+              </Label>
 
-          <ScrollArea className="max-h-[18rem] rounded-md border p-2">
-            <div className="space-y-1">
-              {preview?.files.map((file) => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-muted/60"
-                >
-                  <Label className="flex min-w-0 items-center gap-3 font-normal">
-                    <Checkbox
-                      checked={selectedFileIds.includes(file.id)}
-                      onCheckedChange={() => onToggleFile(file.id)}
-                    />
-                    <span className="truncate">{file.filename}</span>
-                  </Label>
-                  <span className="text-xs text-muted-foreground">
-                    {prettyPrintBytes(file.sizeBytes)}
-                  </span>
+              <ScrollArea className="max-h-[18rem] rounded-md border p-2">
+                <div className="space-y-1">
+                  {preview?.files.map((file) => (
+                    <div
+                      key={file.id}
+                      className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-muted/60"
+                    >
+                      <Label className="flex min-w-0 items-center gap-3 font-normal">
+                        <Checkbox
+                          checked={selectedFileIds.includes(file.id)}
+                          onCheckedChange={() => onToggleFile(file.id)}
+                        />
+                        <span className="truncate">{file.filename}</span>
+                      </Label>
+                      <span className="text-xs text-muted-foreground">
+                        {prettyPrintBytes(file.sizeBytes)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </ScrollArea>
+              </ScrollArea>
+            </>
+          )}
+
+          {isMagnet && (
+            <p className="rounded-md border p-3 text-sm text-muted-foreground">
+              All files start downloading once metadata arrives; deselect any from the
+              torrent&apos;s Files tab afterwards.
+            </p>
+          )}
 
           <div className="grid gap-2">
             <Label>Completed Path</Label>

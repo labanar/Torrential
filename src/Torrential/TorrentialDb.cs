@@ -78,6 +78,13 @@ namespace Torrential
         public string DownloadPath { get; set; }
         public string CompletedPath { get; set; }
         public TorrentStatus Status { get; set; }
+
+        /// <summary>
+        /// The raw magnet URI for a magnet-added torrent (dn/tr/x.pe re-parse from it on boot).
+        /// A non-null value marks a row that may exist without a metadata file: while the info
+        /// dictionary is still being fetched, this row is the only persisted trace of the torrent.
+        /// </summary>
+        public string? MagnetUri { get; set; }
         public DateTimeOffset DateAdded { get; set; }
         public DateTimeOffset? DateCompleted { get; set; }
         public DateTimeOffset? DateFirstSeeded { get; set; }
@@ -100,6 +107,9 @@ namespace Torrential
         Running,
         Stopped,
         Copying,
+
+        /// <summary>A magnet-added torrent actively fetching its info dictionary (BEP 9). Stored as a string, so no data migration.</summary>
+        FetchingMetadata,
 
         Error = 99,
     }

@@ -4,6 +4,20 @@ A self-hosted BitTorrent client: a .NET torrent engine with a web UI, deployed v
 
 ## Language
 
+### Torrents & metadata
+
+**Metadata exchange**:
+Fetching or serving a torrent's info dictionary over the peer wire via the ut_metadata extension (BEP 9/10), rather than from a .torrent file.
+_Avoid_: metadata download, magnet resolution
+
+**Add-then-resolve**:
+The magnet add flow where the torrent appears in the list immediately and fills in its name, size, and files once metadata exchange succeeds.
+_Avoid_: blocking preview
+
+**Fetching metadata**:
+The state of a magnet-added torrent that doesn't yet have its info dictionary; it announces and requests metadata from peers until it succeeds or is stopped/deleted. A stopped one is just "Stopped".
+_Avoid_: pending magnet (informal only), awaiting metadata, metadata-less
+
 ### Networking & VPN
 
 **Peer listen port**:

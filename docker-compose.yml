@@ -54,7 +54,6 @@ services:
     network_mode: "service:gluetun"
     volumes:
       - ${APP_DATA_DIR}:/app/data
-      - ${MEDIA_DATA_DIR}:/media/data
     environment:
       - APP_DATA_PATH=/app/data
       # Presence of the URL enables the port-forward poller.
@@ -85,3 +84,7 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+# Machine-specific mounts (e.g. a CIFS media share) live in the gitignored
+# docker-compose.local.yml, loaded via COMPOSE_FILE in .env and
+# AdditionalComposeFilePaths in docker-compose.dcproj.

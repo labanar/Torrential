@@ -11,6 +11,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { FileArrowUp, Folder } from "phosphor-react-native";
 import { useQuery } from "@tanstack/react-query";
 import {
+  addMagnetLink,
   addTorrentFile,
   addTorrentFromUrl,
   fetchFileSettings,
@@ -104,16 +105,21 @@ export function AddSheet({
     }
   };
 
+  const isMagnetShaped = input.trim().toLowerCase().startsWith("magnet:?");
+
   const canAdd =
     !busy &&
-    ((mode === "file" && pickedFile !== null) ||
+    ((mode === "magnet" && isMagnetShaped) ||
+      (mode === "file" && pickedFile !== null) ||
       (mode === "url" && preview !== null));
 
   const doAdd = async () => {
     try {
       setBusy(true);
       setError(null);
-      if (mode === "file" && pickedFile) {
+      if (mode === "magnet") {
+        await addMagnetLink(input.trim());
+      } else if (mode === "file" && pickedFile) {
         await addTorrentFile(
           pickedFile.uri,
           pickedFile.name,
@@ -123,8 +129,13 @@ export function AddSheet({
         await addTorrentFromUrl(input.trim());
       }
       onAdded();
-    } catch {
-      setError("Failed to add torrent.");
+    } catch (e) {
+      // Magnet rejections carry server-written, user-ready copy.
+      setError(
+        mode === "magnet" && e instanceof Error
+          ? e.message
+          : "Failed to add torrent."
+      );
       setBusy(false);
     }
   };
@@ -178,17 +189,13 @@ export function AddSheet({
               autoCapitalize="none"
               autoCorrect={false}
             />
-            {magnetName && (
+            {isMagnetShaped && (
               <PreviewCard
-                name={magnetName}
-                meta="Magnet link"
+                name={magnetName ?? "Unnamed torrent"}
+                meta="Magnet link — name and files appear once metadata arrives"
                 path={fileSettings.data?.downloadPath}
               />
             )}
-            <Text style={styles.footnote}>
-              Magnet links aren't supported by the backend yet — use a .torrent
-              file or URL.
-            </Text>
           </>
         )}
 
@@ -338,12 +345,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   textarea: { minHeight: 72, textAlignVertical: "top" },
-  footnote: {
-    marginTop: 10,
-    fontSize: 11,
-    fontFamily: font.regular,
-    color: colors.neutral500,
-  },
   error: {
     marginTop: 10,
     fontSize: 11.5,

@@ -6,6 +6,8 @@ namespace Torrential.Web.Api.Models.Torrents
         public required string InfoHash { get; init; }
         public required long TotalSizeBytes { get; init; }
         public required TorrentPreviewFileVm[] Files { get; init; }
+        /// <summary>Magnet previews have no file list until metadata arrives; size and files are placeholders.</summary>
+        public bool IsMagnet { get; init; }
     }
 
     public class TorrentPreviewFileVm

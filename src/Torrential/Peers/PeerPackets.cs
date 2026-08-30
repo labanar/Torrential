@@ -17,6 +17,7 @@ public struct HandshakeData
         data[0] = 19;
         PROTOCOL_BYTES.Slice(0, 19).CopyTo(data.Slice(1, 19));
         data.Slice(20, 8).Clear();
+        data[25] |= 0x10; //BEP 10: advertise extension protocol support (reserved_byte[5] & 0x10)
         infoHash.CopyTo(data.Slice(28, 20));
         peerId.CopyTo(data.Slice(48, 20));
         var handshakeData = new HandshakeData();

@@ -26,18 +26,24 @@ namespace Torrential.Commands
         TorrentFileService fileService,
         IFileHandleProvider fileHandleProvider,
         TorrentStats stats,
+        IMagnetMetadataFetcher metadataFetcher,
         ILogger<TorrentRemoveCommandHandler> logger)
         : ICommandHandler<TorrentRemoveCommand, TorrentRemoveResponse>
     {
         public async Task<TorrentRemoveResponse> Execute(TorrentRemoveCommand command)
         {
+            //A pending magnet has a fetch session instead of a swarm; tear it down first.
+            //No-op for regular torrents.
+            await metadataFetcher.StopFetching(command.InfoHash);
+
             await db.Torrents.Where(x => x.InfoHash == command.InfoHash).ExecuteDeleteAsync();
             await mgr.Remove(command.InfoHash);
             bitMgr.RemoveBitfields(command.InfoHash);
             fileHandleProvider.RemovePartFileHandle(command.InfoHash);
             await stats.ClearStats(command.InfoHash);
 
-            if (command.DeleteFiles)
+            //A pending magnet owns nothing on disk (the path lookup needs metadata anyway)
+            if (command.DeleteFiles && metaCache.TryGet(command.InfoHash, out _))
             {
                 var metadataFilePath = await fileService.GetMetadataFilePath(command.InfoHash);
                 var folder = Path.GetDirectoryName(metadataFilePath);

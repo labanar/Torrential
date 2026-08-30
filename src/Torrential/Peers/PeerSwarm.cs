@@ -169,9 +169,19 @@ namespace Torrential.Peers
             var peerClientLogger = loggerFactory.CreateLogger<PeerWireClient>();
             var peerClient = new PeerWireClient(connection, metadataCache, blockSaveService, peerClientLogger, peerCts.Token);
 
+            //Handlers must be registered before the read loop starts processing messages
+            UtMetadataServer? utMetadataServer = null;
+            if (peerClient.SupportsExtensionProtocol && UtMetadataServer.TryCreate(metadata, out utMetadataServer))
+                peerClient.RegisterExtensionHandler(utMetadataServer!);
 
             var processTasks = _peerProcessTasks.GetOrAdd(connection.InfoHash, (_) => new ConcurrentDictionary<PeerId, Task>());
             processTasks.TryAdd(connection.PeerId.Value, peerClient.ProcessMessages());
+
+            //BEP 10: the extended handshake goes out immediately after the standard handshake,
+            //and only to peers that advertised support in their reserved bytes. metadata_size
+            //is only advertised when we hold validated metadata to serve (BEP 9).
+            if (peerClient.SupportsExtensionProtocol)
+                await peerClient.SendExtendedHandshake(utMetadataServer?.MetadataSize);
 
             logger.LogDebug("Sending our bitfield to peer");
             await peerClient.SendBitfield(verificationBitfield);

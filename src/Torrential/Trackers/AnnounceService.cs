@@ -171,6 +171,10 @@ namespace Torrential.Trackers
 
         private async IAsyncEnumerable<AnnounceResponse> Announce(TorrentMetadata meta)
         {
+            //A torrent can legitimately have no trackers (e.g. resolved from an x.pe-only magnet)
+            if (meta.AnnounceList.Count == 0)
+                yield break;
+
             if (!bitfields.TryGetVerificationBitfield(meta.InfoHash, out var bitfield))
             {
                 logger.LogError("Failed to get verified bitfield for {InfoHash}", meta.InfoHash);

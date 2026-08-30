@@ -1,6 +1,7 @@
 ﻿using BencodeNET.Objects;
 using BencodeNET.Parsing;
 using BencodeNET.Torrents;
+using System.Security.Cryptography;
 
 namespace Torrential.Torrents;
 
@@ -10,6 +11,25 @@ public static class TorrentMetadataParser
     {
         using var fs = File.OpenRead(fileName);
         return FromStream(fs);
+    }
+
+    /// <summary>
+    /// Builds metadata from a raw info dictionary fetched via metadata exchange (BEP 9).
+    /// Wraps the exact received bytes in a minimal torrent envelope so the result — including
+    /// the info-hash, computed over the original bytes — matches what the .torrent-file path yields.
+    /// </summary>
+    public static TorrentMetadata FromInfoDictionary(ReadOnlySpan<byte> infoDictionary)
+    {
+        using var ms = new MemoryStream(7 + infoDictionary.Length + 1);
+        ms.Write("d4:info"u8);
+        ms.Write(infoDictionary);
+        ms.Write("e"u8);
+        ms.Position = 0;
+        var metadata = FromStream(ms);
+
+        //BEP 3: keep the exact received bytes for serving — never a re-encode
+        metadata.InfoDictionary = infoDictionary.ToArray();
+        return metadata;
     }
 
     public static TorrentMetadata FromStream(Stream fs)
@@ -65,6 +85,18 @@ public static class TorrentMetadataParser
         }
 
         var torrentDicitonary = parser.Parse<BDictionary>(fs);
+
+        //Capture the info dictionary for serving metadata exchange (BEP 9). Re-encoding only
+        //reproduces the original bytes for canonical bencode, so verify against the info-hash
+        //and withhold serving (null) rather than ever serving bytes that don't hash right.
+        byte[]? infoDictionary = null;
+        if (torrentDicitonary.Get<BDictionary>("info") is { } infoDict)
+        {
+            var infoBytes = infoDict.EncodeAsBytes();
+            if (SHA1.HashData(infoBytes).AsSpan().SequenceEqual(torrent.OriginalInfoHashBytes))
+                infoDictionary = infoBytes;
+        }
+
         var urlList = Array.Empty<string>();
         if (torrentDicitonary.TryGetValue("url-list", out var bObject))
         {
@@ -86,7 +118,8 @@ public static class TorrentMetadataParser
             InfoHash = InfoHash.FromSpan(torrent.OriginalInfoHashBytes),
             UrlList = urlList,
             PieceHashesConcatenated = torrent.Pieces,
-            TotalSize = torrent.TotalSize
+            TotalSize = torrent.TotalSize,
+            InfoDictionary = infoDictionary
         };
     }
 }

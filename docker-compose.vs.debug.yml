@@ -10,3 +10,7 @@ services:
   app:
     healthcheck:
       disable: true
+    # VS launches with --no-build; if the app:dev image is ever missing
+    # (VS's clean runs `down --rmi local`), compose would try to PULL
+    # "app" from Docker Hub, which can hang VS's launch. Fail fast instead.
+    pull_policy: never

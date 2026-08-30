@@ -153,6 +153,24 @@ app.MapPost(
 
         var logger = loggerFactory.CreateLogger("TorrentPreviewUrlEndpoint");
 
+        //Indexer results can hand over a magnet instead of a .torrent URL; there are no bytes
+        //to download, so preview from the magnet itself (name from dn=, files unknown until
+        //metadata arrives) and reject up front what the add would reject
+        if (MagnetLink.IsMagnetUri(request.Url))
+        {
+            if (!MagnetAddValidation.TryValidate(request.Url, out var magnet, out var magnetError, out var magnetMessage))
+                return Results.BadRequest(new { Error = new { Code = magnetError.ToString(), Message = magnetMessage } });
+
+            return Results.Ok(new TorrentPreviewResponse(new TorrentPreviewVm
+            {
+                Name = magnet!.SuggestedName,
+                InfoHash = magnet.InfoHash,
+                TotalSizeBytes = 0,
+                Files = [],
+                IsMagnet = true
+            }));
+        }
+
         try
         {
             byte[] bytes;
@@ -195,12 +213,18 @@ app.MapPost(
 
 app.MapPost(
     "/torrents/add-url",
-    async (TorrentAddFromUrlRequest request, IHttpClientFactory httpClientFactory, IIndexerSearchService indexerSearch, IServiceScopeFactory scopeFactory, ILoggerFactory loggerFactory) =>
+    async (TorrentAddFromUrlRequest request, IHttpClientFactory httpClientFactory, IIndexerSearchService indexerSearch, IServiceScopeFactory scopeFactory, ILoggerFactory loggerFactory, ICommandHandler<TorrentAddMagnetCommand, TorrentAddMagnetResponse> magnetHandler) =>
     {
         if (string.IsNullOrWhiteSpace(request.Url))
             return Results.BadRequest(new { Error = new { Code = "ValidationError", Message = "Url is required" } });
 
         var logger = loggerFactory.CreateLogger("TorrentAddUrlEndpoint");
+
+        //A magnet DownloadUrl (search result or RSS item) routes through the magnet-add path;
+        //downloading it as .torrent bytes is what used to crash here. SelectedFileIds is
+        //ignored — a magnet auto-selects everything once metadata arrives.
+        if (MagnetLink.IsMagnetUri(request.Url))
+            return await ExecuteMagnetAdd(magnetHandler, request.Url, request.CompletedPath, request.DesiredSeedTimeDays);
 
         TorrentMetadata meta;
         try
@@ -250,6 +274,19 @@ app.MapPost(
         return Results.Accepted($"/torrents/{meta.InfoHash}", new { infoHash = meta.InfoHash });
     });
 
+app.MapPost(
+    "/torrents/add-magnet",
+    async (TorrentAddFromMagnetRequest request, ICommandHandler<TorrentAddMagnetCommand, TorrentAddMagnetResponse> handler) =>
+    {
+        if (string.IsNullOrWhiteSpace(request.MagnetUri))
+            return Results.BadRequest(new { Error = new { Code = "ValidationError", Message = "MagnetUri is required" } });
+
+        //Validation is synchronous by design (malformed / v2-only / source-less / duplicate all
+        //reject before anything persists); the metadata fetch itself runs in the background and
+        //the torrent shows up immediately in the FetchingMetadata state.
+        return await ExecuteMagnetAdd(handler, request.MagnetUri, request.CompletedPath, request.DesiredSeedTimeDays);
+    });
+
 app.MapGet(
     "/torrents",
     async (PeerSwarm swarms,
@@ -257,12 +294,20 @@ app.MapGet(
     BitfieldManager bitfieldManager,
     TorrentStatusCache statusCache,
     TorrentStats rates,
-    TorrentMetadataCache metaCache) =>
+    TorrentMetadataCache metaCache,
+    IMagnetMetadataFetcher magnetFetcher) =>
     {
         var summaries = new List<TorrentSummaryVm>();
         await foreach (var torrent in torrentDb.Torrents.AsAsyncEnumerable())
         {
-            if (!metaCache.TryGet(torrent.InfoHash, out var meta)) continue;
+            if (!metaCache.TryGet(torrent.InfoHash, out var meta))
+            {
+                //A pending magnet has no metadata yet but must still render:
+                //name from the magnet, zeros elsewhere, live fetch peers
+                if (torrent.MagnetUri != null)
+                    summaries.Add(await BuildPendingMagnetSummary(torrent, magnetFetcher, statusCache));
+                continue;
+            }
             var peers = await swarms.GetPeers(torrent.InfoHash);
             var peerSummaries = peers.Select(x => new PeerSummaryVm
             {
@@ -300,10 +345,16 @@ app.MapGet(
 
 app.MapGet(
     "/torrents/{infoHash}",
-    async (InfoHash infoHash, TorrentMetadataCache cache, PeerSwarm swarms, BitfieldManager bitfieldManager, TorrentStatusCache statusCache, TorrentStats rates) =>
+    async (InfoHash infoHash, TorrentMetadataCache cache, PeerSwarm swarms, BitfieldManager bitfieldManager, TorrentStatusCache statusCache, TorrentStats rates, TorrentialDb db, IMagnetMetadataFetcher magnetFetcher) =>
     {
         if (!cache.TryGet(infoHash, out var meta))
+        {
+            var pendingRow = await db.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.InfoHash == infoHash.AsString());
+            if (pendingRow?.MagnetUri != null)
+                return new TorrentGetResponse(await BuildPendingMagnetSummary(pendingRow, magnetFetcher, statusCache));
+
             return TorrentGetResponse.ErrorResponse(ErrorCode.Unknown);
+        }
 
         if (!bitfieldManager.TryGetVerificationBitfield(infoHash, out var verificationBitfield))
             return TorrentGetResponse.ErrorResponse(ErrorCode.Unknown);
@@ -341,10 +392,16 @@ app.MapGet(
 
 app.MapGet(
     "/torrents/{infoHash}/detail",
-    async (InfoHash infoHash, TorrentMetadataCache cache, PeerSwarm swarms, BitfieldManager bitfieldManager, TorrentStatusCache statusCache, TorrentStats rates, IFileSelectionService fileSelection, TorrentialDb db) =>
+    async (InfoHash infoHash, TorrentMetadataCache cache, PeerSwarm swarms, BitfieldManager bitfieldManager, TorrentStatusCache statusCache, TorrentStats rates, IFileSelectionService fileSelection, TorrentialDb db, IMagnetMetadataFetcher magnetFetcher) =>
     {
         if (!cache.TryGet(infoHash, out var meta))
+        {
+            var pendingRow = await db.Torrents.AsNoTracking().FirstOrDefaultAsync(t => t.InfoHash == infoHash.AsString());
+            if (pendingRow?.MagnetUri != null)
+                return new TorrentDetailResponse(await BuildPendingMagnetDetail(pendingRow, magnetFetcher, statusCache));
+
             return TorrentDetailResponse.ErrorResponse(ErrorCode.Unknown);
+        }
 
         if (!bitfieldManager.TryGetVerificationBitfield(infoHash, out var verificationBitfield))
             return TorrentDetailResponse.ErrorResponse(ErrorCode.Unknown);
@@ -618,6 +675,97 @@ static Logger BuildLogger(IConfiguration configuration)
     return config.CreateLogger();
 }
 
+static PeerSummaryVm[] MapPeerSummaries(IEnumerable<PeerWireClient> peers) =>
+    peers.Select(x => new PeerSummaryVm
+    {
+        PeerId = x.PeerId.ToAsciiString(),
+        IpAddress = x.PeerInfo.Ip.ToString(),
+        Port = x.PeerInfo.Port,
+        BytesDownloaded = x.BytesDownloaded,
+        BytesUploaded = x.BytesUploaded,
+        IsSeed = x.State?.PeerBitfield?.HasAll() ?? false,
+        Progress = x.State?.PeerBitfield?.CompletionRatio ?? 0
+    }).ToArray();
+
+/// <summary>
+/// The engine keeps the status cache current for pending magnets (FetchingMetadata while a
+/// session runs, Stopped otherwise); the DB row is the fallback when the cache has no entry.
+/// </summary>
+//One result contract for every endpoint that adds a magnet, whether it arrived as a pasted
+//magnet or as an indexer result's DownloadUrl
+static async Task<IResult> ExecuteMagnetAdd(
+    ICommandHandler<TorrentAddMagnetCommand, TorrentAddMagnetResponse> handler,
+    string magnetUri, string? completedPath, int? desiredSeedTimeDays)
+{
+    var response = await handler.Execute(new()
+    {
+        MagnetUri = magnetUri,
+        CompletedPath = completedPath ?? "",
+        DesiredSeedTimeDays = desiredSeedTimeDays
+    });
+
+    if (!response.Success)
+        return Results.BadRequest(new { Error = new { Code = response.Error.ToString(), Message = response.ErrorMessage } });
+
+    return Results.Accepted($"/torrents/{response.InfoHash}", new { infoHash = response.InfoHash, name = response.Name });
+}
+
+static async Task<TorrentStatus> ResolvePendingMagnetStatus(TorrentConfiguration torrent, TorrentStatusCache statusCache)
+{
+    var status = await statusCache.GetStatus(torrent.InfoHash);
+    return status == TorrentStatus.Idle ? torrent.Status : status;
+}
+
+//Per the representation decision: the status string is the sole discriminator; name comes from
+//the magnet's dn (or the full hex hash), sizes/progress are zero, peers are live fetch connections
+static async Task<TorrentSummaryVm> BuildPendingMagnetSummary(TorrentConfiguration torrent, IMagnetMetadataFetcher magnetFetcher, TorrentStatusCache statusCache)
+{
+    var name = MagnetLink.TryParse(torrent.MagnetUri, out var magnet, out _) ? magnet!.SuggestedName : torrent.InfoHash;
+    var status = await ResolvePendingMagnetStatus(torrent, statusCache);
+
+    return new TorrentSummaryVm
+    {
+        Name = name,
+        InfoHash = torrent.InfoHash,
+        Status = status.ToString(),
+        Progress = 0,
+        TotalSizeBytes = 0,
+        DownloadRate = 0,
+        UploadRate = 0,
+        BytesDownloaded = 0,
+        BytesUploaded = 0,
+        Peers = MapPeerSummaries(magnetFetcher.GetPeers(torrent.InfoHash)),
+    };
+}
+
+static async Task<TorrentDetailVm> BuildPendingMagnetDetail(TorrentConfiguration torrent, IMagnetMetadataFetcher magnetFetcher, TorrentStatusCache statusCache)
+{
+    var name = MagnetLink.TryParse(torrent.MagnetUri, out var magnet, out _) ? magnet!.SuggestedName : torrent.InfoHash;
+    var status = await ResolvePendingMagnetStatus(torrent, statusCache);
+
+    return new TorrentDetailVm
+    {
+        InfoHash = torrent.InfoHash,
+        Name = name,
+        Status = status.ToString(),
+        Progress = 0,
+        TotalSizeBytes = 0,
+        DownloadRate = 0,
+        UploadRate = 0,
+        BytesDownloaded = 0,
+        BytesUploaded = 0,
+        Peers = MapPeerSummaries(magnetFetcher.GetPeers(torrent.InfoHash)),
+        Bitfield = new BitfieldVm { PieceCount = 0, HaveCount = 0, Bitfield = "" },
+        Files = Array.Empty<TorrentFileVm>(),
+        DownloadPath = torrent.DownloadPath,
+        DateAdded = torrent.DateAdded,
+        DateCompleted = torrent.DateCompleted,
+        DateFirstSeeded = torrent.DateFirstSeeded,
+        DesiredSeedTimeDays = torrent.DesiredSeedTimeDays,
+        TotalSeededSeconds = torrent.TotalSeededSeconds,
+    };
+}
+
 static DirectoryBrowseVm BuildRootDirectoryBrowseVm()
 {
     var roots = OperatingSystem.IsWindows()
@@ -671,6 +819,7 @@ internal class InitializationService(
     TorrentStatusCache statusCache,
     IServiceScopeFactory scopeFactory,
     AnnounceServiceState announceServiceState,
+    IMagnetMetadataFetcher metadataFetcher,
     ILogger<InitializationService> logger)
 {
     public async Task Initialize(CancellationToken stoppingToken)
@@ -689,9 +838,11 @@ internal class InitializationService(
 
     private async Task LoadTorrents()
     {
+        var loadedFromDisk = new HashSet<string>();
         using var scope = serviceProvider.CreateScope();
         await foreach (var torrentMeta in metaFileService.GetAllMetadataFiles())
         {
+            loadedFromDisk.Add(torrentMeta.InfoHash.AsString());
             await taskManager.Add(torrentMeta);
 
             // Load persisted file selection or default to all files selected
@@ -710,6 +861,43 @@ internal class InitializationService(
             {
                 announceServiceState.AddTorrent(torrentMeta);
                 await taskManager.Start(torrentMeta.InfoHash);
+            }
+        }
+
+        await ResumePendingMagnets(loadedFromDisk);
+    }
+
+    /// <summary>
+    /// Pending magnets have no .metadata file yet, so they load from their DB rows: an active
+    /// (FetchingMetadata) row resumes fetching; a stopped one just becomes visible again.
+    /// </summary>
+    private async Task ResumePendingMagnets(HashSet<string> loadedFromDisk)
+    {
+        using var scope = scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TorrentialDb>();
+        var magnetRows = await db.Torrents.AsNoTracking().Where(x => x.MagnetUri != null).ToListAsync();
+
+        foreach (var row in magnetRows)
+        {
+            //Metadata arrived in an earlier run; the file-based load path already owns this row
+            if (loadedFromDisk.Contains(row.InfoHash))
+                continue;
+
+            if (!MagnetLink.TryParse(row.MagnetUri, out var magnet, out var parseError))
+            {
+                logger.LogError("Stored magnet URI for {InfoHash} no longer parses ({Error}); marking stopped", row.InfoHash, parseError);
+                statusCache.UpdateStatus(row.InfoHash, TorrentStatus.Stopped);
+                continue;
+            }
+
+            if (row.Status == TorrentStatus.FetchingMetadata)
+            {
+                logger.LogInformation("Resuming metadata fetch for pending magnet {InfoHash}", row.InfoHash);
+                await metadataFetcher.StartFetching(magnet!);
+            }
+            else
+            {
+                statusCache.UpdateStatus(row.InfoHash, row.Status);
             }
         }
     }

@@ -3,6 +3,7 @@ export type UiStatus =
   | "seeding"
   | "verifying"
   | "copying"
+  | "fetching"
   | "stopped"
   | "error";
 
@@ -31,6 +32,13 @@ export function statusInfo(status: string, progress: number): StatusInfo {
       return { ui: "verifying", label: "Verifying", tag: "accent", active: true };
     case "Copying":
       return { ui: "copying", label: "Copying", tag: "accent", active: true };
+    case "FetchingMetadata":
+      return {
+        ui: "fetching",
+        label: "Fetching metadata",
+        tag: "accent",
+        active: true,
+      };
     case "Error":
       return { ui: "error", label: "Error", tag: "neutral", active: false };
     case "Idle":

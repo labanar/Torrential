@@ -2,7 +2,7 @@
 
 export interface ApiResponse<T> {
   data?: T;
-  error?: { code: string };
+  error?: { code: string; message?: string };
 }
 
 export type TorrentStatus =
@@ -11,6 +11,7 @@ export type TorrentStatus =
   | "Running"
   | "Stopped"
   | "Copying"
+  | "FetchingMetadata"
   | "Error";
 
 export interface PeerSummaryVm {

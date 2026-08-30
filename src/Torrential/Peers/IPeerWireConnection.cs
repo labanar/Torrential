@@ -12,9 +12,11 @@ public interface IPeerWireConnection : IAsyncDisposable
     PipeReader Reader { get; }
     PipeWriter Writer { get; }
     InfoHash InfoHash { get; }
+    PeerExtensions Extensions { get; }
 
     void SetInfoHash(InfoHash infoHash);
     void SetPeerId(PeerId peerId);
+    void SetExtensions(PeerExtensions extensions);
 
     DateTimeOffset ConnectionTimestamp { get; }
 }

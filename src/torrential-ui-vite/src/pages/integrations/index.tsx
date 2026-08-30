@@ -322,6 +322,7 @@ function SearchSection({ loading, results, query, hasEnabledIndexers, dispatch }
       filename: f.filename,
       sizeBytes: f.sizeBytes,
     })),
+    isMagnet: model.isMagnet ?? false,
   });
 
   const handleSearch = useCallback(async () => {

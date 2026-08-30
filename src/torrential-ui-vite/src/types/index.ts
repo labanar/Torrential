@@ -83,4 +83,6 @@ export interface TorrentPreviewSummary {
   infoHash: string;
   totalSizeBytes: number;
   files: TorrentPreviewFileSummary[];
+  /** Magnet previews have no file list until metadata arrives. */
+  isMagnet?: boolean;
 }

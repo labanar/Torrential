@@ -1,4 +1,4 @@
-﻿using Torrential.Torrents;
+using Torrential.Torrents;
 
 namespace Torrential.Commands
 {
@@ -12,12 +12,17 @@ namespace Torrential.Commands
 
     }
 
-    public class TorrentStopCommandHandler(TorrentTaskManager mgr, TorrentialDb db)
+    public class TorrentStopCommandHandler(TorrentTaskManager mgr, TorrentialDb db, IMagnetMetadataFetcher metadataFetcher, TorrentEventBus eventBus)
         : ICommandHandler<TorrentStopCommand, TorrentStopResponse>
     {
         public async Task<TorrentStopResponse> Execute(TorrentStopCommand command)
         {
-            await mgr.Stop(command.InfoHash);
+            //A pending magnet: "stop" halts announcing and metadata requests (uniform controls)
+            if (await metadataFetcher.StopFetching(command.InfoHash))
+                await eventBus.PublishTorrentStopped(new TorrentStoppedEvent { InfoHash = command.InfoHash });
+            else
+                await mgr.Stop(command.InfoHash);
+
             var torrent = await db.Torrents.FindAsync(command.InfoHash);
             if (torrent == null)
             {

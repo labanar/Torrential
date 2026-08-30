@@ -30,7 +30,7 @@ export default defineConfig({
     },
     {
       name: 'ui-desktop',
-      testMatch: ['ui-screenshots.spec.ts', 'detail-pane-screenshot.spec.ts'],
+      testMatch: ['ui-screenshots.spec.ts', 'detail-pane-screenshot.spec.ts', 'magnet-preview-modal-screenshot.spec.ts'],
       use: {
         viewport: { width: 1280, height: 720 },
       },

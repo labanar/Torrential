@@ -108,7 +108,13 @@ function OverviewTab({ detail }: { detail: TorrentDetailVm }) {
             {detail.bitfield.haveCount} / {detail.bitfield.pieceCount}
           </Text>
         </View>
-        <PieceMap buckets={buckets} />
+        {info.ui === "fetching" ? (
+          <Text style={styles.waitingText}>
+            Waiting for metadata — pieces appear once it arrives.
+          </Text>
+        ) : (
+          <PieceMap buckets={buckets} />
+        )}
       </View>
 
       <View style={{ marginTop: 16 }}>
@@ -126,6 +132,7 @@ function OverviewTab({ detail }: { detail: TorrentDetailVm }) {
 }
 
 function FilesTab({ detail }: { detail: TorrentDetailVm }) {
+  const fetching = statusInfo(detail.status, detail.progress).ui === "fetching";
   const queryClient = useQueryClient();
   const selection = useMutation({
     mutationFn: (fileIds: number[]) =>
@@ -145,6 +152,15 @@ function FilesTab({ detail }: { detail: TorrentDetailVm }) {
       .map((f) => f.id);
     selection.mutate(next);
   };
+
+  if (fetching) {
+    return (
+      <Text style={styles.waitingText}>
+        Waiting for metadata — files appear once it arrives, all selected and
+        downloading.
+      </Text>
+    );
+  }
 
   return (
     <View>
@@ -487,6 +503,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: font.regular,
     color: colors.neutral500,
+  },
+  waitingText: {
+    fontSize: 12,
+    fontFamily: font.regular,
+    color: colors.neutral400,
   },
   peerRow: {
     flexDirection: "row",

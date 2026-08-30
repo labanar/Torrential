@@ -10,11 +10,18 @@
     <!-- Required: without this VS ignores depends_on/healthcheck and fails with
          "Can not find the container for the service 'app'" (needs VS 17.13+). -->
     <DependencyAwareStart>True</DependencyAwareStart>
+    <!-- Gitignored machine-specific overrides (CIFS media mount). On a fresh
+         clone, copy docker-compose.local.example.yml to docker-compose.local.yml
+         or VS will fail to start the compose project. -->
+    <AdditionalComposeFilePaths>docker-compose.local.yml</AdditionalComposeFilePaths>
   </PropertyGroup>
   <ItemGroup>
     <None Include=".dockerignore" />
     <None Include="docker-compose.yml" />
     <None Include="docker-compose.vs.debug.yml">
+      <DependentUpon>docker-compose.yml</DependentUpon>
+    </None>
+    <None Include="docker-compose.local.yml">
       <DependentUpon>docker-compose.yml</DependentUpon>
     </None>
   </ItemGroup>

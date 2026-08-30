@@ -53,6 +53,13 @@ public sealed class PeerWireClient : IAsyncDisposable
     private InfoHash _infoHash;
     private IBlockSaveService _blockSaveService;
 
+    //BEP 10: the ids we advertise in our m dictionary; incoming extended messages carry these
+    private readonly Dictionary<string, byte> _localExtensionIds = [];
+    private readonly Dictionary<byte, IExtensionMessageHandler> _extensionHandlers = [];
+
+    public ExtensionProtocolState PeerExtensionProtocol { get; } = new();
+    public bool SupportsExtensionProtocol => _connection.Extensions.SupportsExtensionProtocol;
+
     public PeerWireState State => _state;
 
     public long BytesUploaded { get; private set; }
@@ -307,6 +314,9 @@ public sealed class PeerWireClient : IAsyncDisposable
             case PeerWireMessageId.Cancel:
                 handled = HandleCancel(payload);
                 break;
+            case PeerWireMessageId.Extended:
+                handled = await HandleExtendedAsync(payload);
+                break;
             default:
                 _logger.LogWarning("Unhandled message type {MessageType}", messageId);
                 handled = true;
@@ -346,12 +356,25 @@ public sealed class PeerWireClient : IAsyncDisposable
         if (!sequenceReader.TryReadBigEndian(out int index))
             return false;
 
-        _state.PeerBitfield?.MarkHave(index);
+        //An index beyond the known piece space (always, for a metadata-less magnet stub)
+        //must not tear down the connection
+        if (_state.PeerBitfield is null || index < 0 || index >= _state.PeerBitfield.NumberOfPieces)
+            return true;
+
+        _state.PeerBitfield.MarkHave(index);
         OnPeerHave?.Invoke(index);
         return true;
     }
     private bool HandleBitfield(ReadOnlySequence<byte> payload)
     {
+        //Metadata-less (magnet) connections don't know the piece count yet; size the
+        //bitfield from the wire so the peer's real bitfield can't kill the read loop
+        if (_meta.NumberOfPieces == 0)
+        {
+            _state.PeerBitfield = new Bitfield(payload);
+            return true;
+        }
+
         Span<byte> buffer = stackalloc byte[(int)payload.Length];
         payload.CopyTo(buffer);
         var bitfield = new Bitfield(_meta.NumberOfPieces);
@@ -390,6 +413,33 @@ public sealed class PeerWireClient : IAsyncDisposable
         return true;
     }
 
+    private async ValueTask<bool> HandleExtendedAsync(ReadOnlySequence<byte> payload)
+    {
+        var reader = new SequenceReader<byte>(payload);
+        if (!reader.TryRead(out var extendedMessageId))
+            return true;
+
+        var body = payload.Slice(1);
+
+        if (extendedMessageId == ExtendedHandshake.MessageId)
+        {
+            if (ExtendedHandshake.TryParse(body, out var parsed))
+                PeerExtensionProtocol.ApplyHandshake(parsed);
+            else
+                _logger.LogWarning("Ignoring malformed extended handshake from {PeerId}", PeerId);
+            return true;
+        }
+
+        if (_extensionHandlers.TryGetValue(extendedMessageId, out var handler))
+        {
+            await handler.HandleAsync(this, body);
+            return true;
+        }
+
+        _logger.LogDebug("Ignoring extended message with unknown id {ExtendedMessageId}", extendedMessageId);
+        return true;
+    }
+
     private bool HandlePort(ReadOnlySequence<byte> payload)
     {
         var reader = new SequenceReader<byte>(payload);
@@ -421,6 +471,33 @@ public sealed class PeerWireClient : IAsyncDisposable
     {
         await OUTBOUND_MESSAGES.Writer.WriteAsync(pak, _cts.Token);
         BytesUploaded += pak.Size - 13;
+    }
+
+    /// <summary>
+    /// Registers a BEP 10 extension handler, assigning it the next local message id.
+    /// Register before ProcessMessages runs; the ids are advertised via SendExtendedHandshake.
+    /// </summary>
+    public void RegisterExtensionHandler(IExtensionMessageHandler handler)
+    {
+        var localId = (byte)(_extensionHandlers.Count + 1);
+        _localExtensionIds[handler.Name] = localId;
+        _extensionHandlers[localId] = handler;
+    }
+
+    public async Task SendExtendedHandshake(long? metadataSize = null) =>
+        await OUTBOUND_MESSAGES.Writer.WriteAsync(ExtendedHandshake.CreatePacket(_localExtensionIds, metadataSize), _cts.Token);
+
+    /// <summary>
+    /// Sends an extension message using the id the peer advertised for the extension.
+    /// Returns false when the peer hasn't advertised (or has disabled) the extension.
+    /// </summary>
+    public async ValueTask<bool> TrySendExtended(string extensionName, ReadOnlyMemory<byte> payload)
+    {
+        if (!PeerExtensionProtocol.TryGetPeerMessageId(extensionName, out var peerMessageId))
+            return false;
+
+        await OUTBOUND_MESSAGES.Writer.WriteAsync(PreparedExtendedMessage.Create(peerMessageId, payload.Span), _cts.Token);
+        return true;
     }
 
     public async Task SendCancel(int pieceIndex, int begin, int length) =>

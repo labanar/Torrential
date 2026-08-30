@@ -12,6 +12,13 @@ public class TorrentMetadata
     public required long PieceSize { get; set; }
     public required InfoHash InfoHash { get; set; }
     public required long TotalSize { get; set; }
+
+    /// <summary>
+    /// The raw bencoded info dictionary — the exact bytes whose SHA-1 is the info-hash.
+    /// Required for serving metadata exchange (BEP 9); null for torrents persisted before
+    /// this field existed, which simply can't serve metadata.
+    /// </summary>
+    public byte[]? InfoDictionary { get; set; }
     [JsonIgnore]
     public long SelectedTotalSize => Files.Where(static f => f.IsSelected).Sum(static f => f.FileSize);
 

@@ -83,12 +83,21 @@ function TorrentCard({
         />
       </View>
       <View style={styles.cardMetaRow}>
-        <Text style={styles.cardMeta}>
-          {formatPct(torrent.progress)} ·{" "}
-          {formatBytes(torrent.totalSizeBytes * torrent.progress)} of{" "}
-          {formatBytes(torrent.totalSizeBytes)}
-        </Text>
-        <Text style={styles.cardMeta}>{eta}</Text>
+        {info.ui === "fetching" ? (
+          <Text style={styles.cardMeta}>
+            Fetching metadata from peers — size and files appear once it
+            arrives
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.cardMeta}>
+              {formatPct(torrent.progress)} ·{" "}
+              {formatBytes(torrent.totalSizeBytes * torrent.progress)} of{" "}
+              {formatBytes(torrent.totalSizeBytes)}
+            </Text>
+            <Text style={styles.cardMeta}>{eta}</Text>
+          </>
+        )}
       </View>
       <View style={styles.cardStatsRow}>
         <Text style={styles.rateDown}>↓ {formatRate(torrent.downloadRate)}</Text>

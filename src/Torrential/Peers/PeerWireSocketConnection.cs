@@ -56,9 +56,16 @@ public class PeerWireSocketConnection : IPeerWireConnection
         PeerMetrics.IncrementConnectedPeersCount(InfoHash);
     }
 
+    public PeerExtensions Extensions { get; private set; } = PeerExtensions.None;
+
     public void SetPeerId(PeerId peerId)
     {
         PeerId = peerId;
+    }
+
+    public void SetExtensions(PeerExtensions extensions)
+    {
+        Extensions = extensions;
     }
 
     //Read from the socket and write to the pipe

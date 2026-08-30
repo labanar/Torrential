@@ -50,6 +50,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<PeerConnectionManager>();
         services.AddSingleton<GeoIpService>();
 
+        // Magnet support: pending-magnet fetch sessions + the hand-off into the normal lifecycle
+        services.AddSingleton<MagnetCompletionService>();
+        services.AddSingleton<MagnetMetadataFetchService>();
+        services.AddSingleton<IMagnetMetadataFetcher>(sp => sp.GetRequiredService<MagnetMetadataFetchService>());
+
         // Event bus and handler types
         services.AddSingleton<TorrentEventBus>();
         services.AddSingleton<TorrentVerificationTracker>();
@@ -61,6 +66,7 @@ public static class ServiceCollectionExtensions
 
         //TODO - add service extension that scans the provided assemblies for implementations of ICommandHandler<,>
         services.AddCommandHandler<TorrentAddCommand, TorrentAddResponse, TorrentAddCommandHandler>();
+        services.AddCommandHandler<TorrentAddMagnetCommand, TorrentAddMagnetResponse, TorrentAddMagnetCommandHandler>();
         services.AddCommandHandler<TorrentStartCommand, TorrentStartResponse, TorrentStartCommandHandler>();
         services.AddCommandHandler<TorrentStopCommand, TorrentStopResponse, TorrentStopCommandHandler>();
         services.AddCommandHandler<TorrentRemoveCommand, TorrentRemoveResponse, TorrentRemoveCommandHandler>();

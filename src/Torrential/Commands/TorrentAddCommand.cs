@@ -1,4 +1,5 @@
-﻿using Torrential.Files;
+﻿using Microsoft.EntityFrameworkCore;
+using Torrential.Files;
 using Torrential.Settings;
 using Torrential.Torrents;
 
@@ -13,9 +14,21 @@ namespace Torrential.Commands
         public int? DesiredSeedTimeDays { get; init; }
     }
 
+    public enum TorrentAddError
+    {
+        None = 0,
+        AlreadyAdded,
+        InvalidMagnet,
+        UnsupportedMagnet,
+        NoPeerSources,
+    }
+
     public class TorrentAddResponse
     {
         public InfoHash InfoHash { get; init; }
+        public bool Success { get; init; } = true;
+        public TorrentAddError Error { get; init; }
+        public string? ErrorMessage { get; init; }
     }
 
     public class TorrentAddCommandHandler(TorrentialDb db, TorrentTaskManager mgr, IMetadataFileService metaFileService, IFileSelectionService fileSelectionService, SettingsManager settingsManager, RecoverableDataDetector recoveryDetector)
@@ -23,6 +36,20 @@ namespace Torrential.Commands
     {
         public async Task<TorrentAddResponse> Execute(TorrentAddCommand command)
         {
+            //Any add — .torrent, URL, or magnet — whose info-hash already exists must fail
+            //synchronously and touch nothing. Previously this path silently overwrote the
+            //existing torrent's .metadata/.fileselection files and swallowed the PK violation.
+            if (await db.Torrents.AsNoTracking().AnyAsync(x => x.InfoHash == command.Metadata.InfoHash.AsString()))
+            {
+                return new()
+                {
+                    InfoHash = command.Metadata.InfoHash,
+                    Success = false,
+                    Error = TorrentAddError.AlreadyAdded,
+                    ErrorMessage = "This torrent has already been added"
+                };
+            }
+
             var fileSettings = await settingsManager.GetFileSettings();
             ApplyFileSelection(command.Metadata, command.SelectedFileIds);
 

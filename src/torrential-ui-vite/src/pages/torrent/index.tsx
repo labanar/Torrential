@@ -49,6 +49,7 @@ import {
 } from "../../services/api";
 import { PeerSummary, TorrentPreviewSummary, TorrentSummary } from "../../types";
 import { TorrentFilePreviewModal } from "../../components/TorrentPreviewModal/torrent-preview-modal";
+import { AddTorrentModal } from "../../components/AddTorrentModal/add-torrent-modal";
 import { setPeers } from "../../store/slices/peersSlice";
 import { selectTorrentForDetail } from "../../store/slices/torrentDetailSlice";
 import { FileUpload, FileUploadElement } from "../../components/FileUpload/file-upload";
@@ -439,6 +440,7 @@ const ActionsRow = ({
   onFilterChange,
 }: ActionsRowProps) => {
   const uploadRef = useRef<FileUploadElement | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<TorrentPreviewSummary | null>(null);
@@ -627,6 +629,12 @@ const ActionsRow = ({
     <div className="flex flex-wrap items-center gap-3 p-3">
       <FileUpload accept=".torrent" ref={uploadRef} onFileChange={(f) => onUpload(f)} />
 
+      <AddTorrentModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onPickFile={() => uploadRef.current?.openFilePicker()}
+      />
+
       <TorrentRemoveConfirmationModal
         open={deleteModalOpen}
         infoHashes={selectedTorrents}
@@ -713,10 +721,7 @@ const ActionsRow = ({
               type="button"
               aria-label="Add"
               loading={isPreviewLoading}
-              onClick={() => {
-                if (uploadRef === null || uploadRef.current === null) return;
-                uploadRef.current.openFilePicker();
-              }}
+              onClick={() => setAddModalOpen(true)}
             >
               <FontAwesomeIcon icon={faPlus} />
             </Button>
@@ -759,10 +764,13 @@ function TorrentRow({
   toggleSelect,
   toggleFocus,
 }: TorrentRowProps) {
+  const isFetchingMetadata = status === "FetchingMetadata";
+
   const statusColorClass = useMemo(() => {
     if (status === "Stopped" || status === "Idle") return "text-amber-500";
     if (status === "Running") return "text-emerald-500";
-    if (status === "Verifying" || status === "Copying") return "text-sky-500";
+    if (status === "Verifying" || status === "Copying" || status === "FetchingMetadata")
+      return "text-sky-500";
     return "text-muted-foreground";
   }, [status]);
 
@@ -816,15 +824,17 @@ function TorrentRow({
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {`${prettyPrintBytes(totalBytes * progress)} of ${prettyPrintBytes(totalBytes)} (${(
-              progress * 100
-            ).toFixed(1)}%)`}
+            {isFetchingMetadata
+              ? "Fetching metadata from peers — size and files appear once it arrives"
+              : `${prettyPrintBytes(totalBytes * progress)} of ${prettyPrintBytes(totalBytes)} (${(
+                  progress * 100
+                ).toFixed(1)}%)`}
           </p>
 
           <Progress value={progress * 100} />
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant="outline">{status}</Badge>
+            <Badge variant="outline">{isFetchingMetadata ? "Fetching metadata" : status}</Badge>
             <span className="inline-flex items-center gap-1">
               <FontAwesomeIcon icon={faUserGroup} /> {seeders + leechers}
             </span>

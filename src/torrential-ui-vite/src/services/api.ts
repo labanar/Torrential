@@ -194,6 +194,8 @@ export interface TorrentPreviewApiModel {
   infoHash: string;
   totalSizeBytes: number;
   files: TorrentPreviewFileApiModel[];
+  /** Magnet previews have no file list until metadata arrives. */
+  isMagnet?: boolean;
 }
 
 export interface DirectoryBrowseApiModel {
@@ -245,6 +247,33 @@ export async function addTorrent(file: File, selectedFileIds: number[], complete
 
   if (!response.ok) {
     throw new Error("Failed to add torrent");
+  }
+}
+
+export async function addMagnetLink(
+  magnetUri: string,
+  completedPath?: string,
+  desiredSeedTimeDays?: number,
+): Promise<void> {
+  const body: Record<string, unknown> = { magnetUri };
+  if (completedPath) {
+    body.completedPath = completedPath;
+  }
+  if (desiredSeedTimeDays !== undefined) {
+    body.desiredSeedTimeDays = desiredSeedTimeDays;
+  }
+
+  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/torrents/add-magnet`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    // The API rejects synchronously (malformed / v2-only / no sources / duplicate)
+    // with a user-ready message; surface it as-is.
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.error?.message ?? "Failed to add magnet link");
   }
 }
 

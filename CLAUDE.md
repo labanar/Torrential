@@ -24,6 +24,7 @@ Use these screenshots to verify UI changes look correct before considering work 
 - **UI screenshots (empty state)**: `cd test/Torrential.E2E && npx playwright test --project=ui-desktop ui-screenshots.spec.ts`
 - **UI screenshots (with mock data)**: `cd test/Torrential.E2E && npx playwright test --project=ui-desktop detail-pane-screenshot.spec.ts`
 - **All UI screenshots**: `cd test/Torrential.E2E && npx playwright test --project=ui-desktop`
+- **Magnet full-stack E2E**: `cd test/Torrential.E2E && npm run test:magnet` — builds the UI, boots a hermetic backend (temp data dir, port 5199) and drives the real magnet add flow against an in-process fake metadata-serving peer (`tests/magnet-flow.spec.ts`)
 
 ## Screenshot Verification
 

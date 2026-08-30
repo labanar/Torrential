@@ -116,6 +116,28 @@ export async function previewTorrentFromUrl(
 export const addTorrentFromUrl = (url: string, selectedFileIds?: number[]) =>
   postJson("/torrents/add-url", { url, selectedFileIds });
 
+/**
+ * Adds a magnet link. Rejections are synchronous 400s whose error.message is
+ * user-ready copy (invalid / v2-only / no peer sources / already added) —
+ * thrown here so the sheet can show it verbatim.
+ */
+export async function addMagnetLink(magnetUri: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/torrents/add-magnet`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ magnetUri }),
+  });
+  if (res.ok) return;
+  let message = "Failed to add magnet link.";
+  try {
+    const body: ApiResponse<unknown> = await res.json();
+    if (body.error?.message) message = body.error.message;
+  } catch {
+    // non-JSON error body; keep the generic message
+  }
+  throw new Error(message);
+}
+
 // --- settings ---
 
 export const fetchFileSettings = () => getJson<FileSettings>("/settings/file");

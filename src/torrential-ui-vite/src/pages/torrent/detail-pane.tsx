@@ -26,6 +26,7 @@ export function DetailPane({ infoHash, onClose }: DetailPaneProps) {
   const dispatch = useAppDispatch();
   const { detail, loading, error } = useAppSelector((s) => s.torrentDetail);
   const [activeTab, setActiveTab] = useState<Tab>("info");
+  const isFetchingMetadata = detail?.status === "FetchingMetadata";
 
   const loadDetail = useCallback(async () => {
     dispatch(fetchDetailStart());
@@ -125,10 +126,18 @@ export function DetailPane({ infoHash, onClose }: DetailPaneProps) {
           <PeersSection peers={detail.peers} />
         </TabsContent>
         <TabsContent value="bitfield" className="h-full mt-0">
-          <BitfieldSection bitfield={detail.bitfield} />
+          <BitfieldSection
+            bitfield={detail.bitfield}
+            emptyText={isFetchingMetadata ? "Waiting for metadata — pieces appear once it arrives" : null}
+          />
         </TabsContent>
         <TabsContent value="files" className="h-full mt-0">
-          <FilesSection infoHash={infoHash} files={detail.files} onRefresh={loadDetail} />
+          <FilesSection
+            infoHash={infoHash}
+            files={detail.files}
+            onRefresh={loadDetail}
+            emptyText={isFetchingMetadata ? "Waiting for metadata — files appear once it arrives" : "No files"}
+          />
         </TabsContent>
       </div>
     </Tabs>
@@ -230,9 +239,15 @@ function PeersSection({ peers }: { peers: TorrentDetailPeer[] }) {
 
 function BitfieldSection({
   bitfield,
+  emptyText,
 }: {
   bitfield: { pieceCount: number; haveCount: number; bitfield: string };
+  emptyText?: string | null;
 }) {
+  if (bitfield.pieceCount === 0 && emptyText) {
+    return <EmptyState text={emptyText} />;
+  }
+
   const buckets = useMemo(() => {
     if (!bitfield.bitfield || bitfield.pieceCount <= 0) return [];
     try {
@@ -311,10 +326,12 @@ function FilesSection({
   infoHash,
   files,
   onRefresh,
+  emptyText = "No files",
 }: {
   infoHash: string;
   files: TorrentFile[];
   onRefresh: () => void;
+  emptyText?: string;
 }) {
   const [pending, setPending] = useState(false);
 
@@ -333,7 +350,7 @@ function FilesSection({
   };
 
   if (files.length === 0) {
-    return <EmptyState text="No files" />;
+    return <EmptyState text={emptyText} />;
   }
 
   return (

@@ -1,0 +1,23 @@
+# Template for docker-compose.local.yml — machine-specific overrides.
+#
+#   cp docker-compose.local.example.yml docker-compose.local.yml
+#
+# The real file is gitignored (it holds share credentials) but is required:
+# both the CLI (COMPOSE_FILE in .env) and Visual Studio
+# (AdditionalComposeFilePaths in docker-compose.dcproj) load it by name.
+# If you have nothing to override, an empty `services: {}` file is enough.
+#
+# The example below mounts a CIFS/SMB network share into the app at
+# /media/data; point the app's download/completed paths there in settings.
+services:
+  app:
+    volumes:
+      - media:/media/data
+
+volumes:
+  media:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//<server-ip>/<share>"
+      o: "addr=<server-ip>,username=<user>,password=<password>,vers=3.0"

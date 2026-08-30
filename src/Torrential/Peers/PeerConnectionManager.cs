@@ -67,6 +67,7 @@ public sealed class HalfOpenConnectionShakerService(PeerConnectionManager connec
 
             connection.SetInfoHash(response.InfoHash);
             connection.SetPeerId(response.PeerId);
+            connection.SetExtensions(response.Extensions);
             await swarm.AddToSwarm(connection);
         }
         catch (OperationCanceledException oce)
@@ -104,6 +105,7 @@ public sealed class HalfOpenConnectionShakerService(PeerConnectionManager connec
 
             connection.SetInfoHash(response.InfoHash);
             connection.SetPeerId(response.PeerId);
+            connection.SetExtensions(response.Extensions);
             await swarm.AddToSwarm(connection);
         }
         catch (OperationCanceledException oce)
