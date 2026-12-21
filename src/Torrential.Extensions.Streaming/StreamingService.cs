@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Torrential.Extensions.Streaming.Hls;
 using Torrential.Extensions.Streaming.Selection;
 using Torrential.Files;
 using Torrential.Peers.Pieces;
@@ -40,6 +42,10 @@ public static class StreamingExtensions
     public static IServiceCollection AddTorrentialStreaming(this IServiceCollection services)
     {
         services.AddSingleton<StreamingService>();
+        services.TryAddSingleton(new StreamingOptions());
+        services.TryAddSingleton<IStreamPieceAvailability, VerifiedPieceAvailability>();
+        services.AddSingleton<StreamSource>();
+        services.AddSingleton<HlsStreamManager>();
         return services;
     }
 }

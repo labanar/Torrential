@@ -81,6 +81,7 @@ app.UseSwaggerUI();
 app.UseCors();
 app.MapHub<TorrentHub>("/torrents/hub");
 app.MapTorrentialIndexingEndpoints();
+app.MapTorrentialStreamingEndpoints();
 
 
 app.MapPost(
