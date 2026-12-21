@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Torrential.Files;
+using Torrential.Peers.Pieces;
 
 namespace Torrential.Peers
 {
-    public class PieceSelector(BitfieldManager bitfieldManager, PieceReservationService pieceReservationService, FileSelectionPieceMap fileSelectionPieceMap, ILogger<PieceSelector> logger)
+    public class PieceSelector(BitfieldManager bitfieldManager, PieceReservationService pieceReservationService, FileSelectionPieceMap fileSelectionPieceMap, PiecePriorityWindow priorityWindow, ILogger<PieceSelector> logger)
     {
         private const int RESERVATION_LENGTH_SECONDS = 30;
 
@@ -34,7 +35,14 @@ namespace Torrential.Peers
             //   - availability counts (prefer rarest pieces)
             //   - allowed pieces (only suggest pieces belonging to selected files)
             // This is a single O(n/8) pass with zero heap allocations.
-            var suggestedPiece = myBitfield.SuggestPieceToDownload(peerBitfield, reservationBitfield, availability, wantedBitfield, allowedPieces);
+            // A streaming priority window, when set, is consulted first (in order); otherwise rarest-first.
+            var window = priorityWindow.Get(infohash);
+            var windowPiece = window.Count == 0
+                ? null
+                : SequentialPieceSelectionStrategy.Next(window, myBitfield, peerBitfield, reservationBitfield, allowedPieces);
+            var suggestedPiece = windowPiece.HasValue
+                ? new PieceSuggestionResult(windowPiece, true)
+                : myBitfield.SuggestPieceToDownload(peerBitfield, reservationBitfield, availability, wantedBitfield, allowedPieces);
             if (!suggestedPiece.Index.HasValue)
                 return suggestedPiece;
 
