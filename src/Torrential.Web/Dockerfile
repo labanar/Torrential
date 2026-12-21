@@ -6,7 +6,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 EXPOSE 8080
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data /app/torrential
 
 # ---------- 1. Build the Vite frontend ----------
 FROM node:20-slim AS frontend
