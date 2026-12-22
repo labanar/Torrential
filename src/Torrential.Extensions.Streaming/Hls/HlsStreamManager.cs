@@ -31,6 +31,8 @@ public sealed partial class HlsStreamManager(
         public Task Started { get; set; } = Task.CompletedTask;
         public Process? Ffmpeg { get; set; }
         public StringBuilder Log { get; } = new();
+        public double DurationSeconds { get; set; }
+        public int LastSeekSegment { get; set; } = -1;
         public string Playlist => Path.Combine(Directory, "media.m3u8");
         public bool Exited => Ffmpeg is { HasExited: true };
     }
@@ -101,6 +103,7 @@ public sealed partial class HlsStreamManager(
         if (!SegmentName().IsMatch(name) || !_sessions.TryGetValue(infoHash, out var session))
             return (SegmentStatus.NotFound, null);
         var path = Path.Combine(session.Directory, name);
+        MaybeSeek(infoHash, session, name, path);
         var deadline = DateTime.UtcNow + options.WaitTimeout;
         while (true)
         {
@@ -111,6 +114,26 @@ public sealed partial class HlsStreamManager(
             if (DateTime.UtcNow >= deadline) return (SegmentStatus.Timeout, null);
             await Task.Delay(50, ct);
         }
+    }
+
+    /// <summary>
+    /// A segment well beyond what ffmpeg has produced moves the sequential window to the matching
+    /// byte offset (estimated from the duration and file size), so those pieces download next.
+    /// </summary>
+    private void MaybeSeek(InfoHash infoHash, Session session, string name, string path)
+    {
+        if (File.Exists(path) || session.DurationSeconds <= 0) return;
+        var index = int.Parse(Path.GetFileNameWithoutExtension(name)[4..], CultureInfo.InvariantCulture);
+        var produced = Directory.EnumerateFiles(session.Directory, "seg_*.ts").Count();
+        if (index < produced + 2 || index == session.LastSeekSegment) return;
+        var sel = GetPrepared(infoHash);
+        if (sel is null) return;
+        var fraction = Math.Clamp(index * options.SegmentSeconds / session.DurationSeconds, 0, 0.999);
+        var offset = (long)(fraction * sel.MainFile.FileSize);
+        session.LastSeekSegment = index;
+        if (streaming.Seek(infoHash, sel, offset))
+            logger.LogInformation("Streaming seek: segment {Segment} (produced {Produced}) -> window moved to byte {Offset} of {Size}",
+                index, produced, offset, sel.MainFile.FileSize);
     }
 
     private static string NextSegment(string path)
@@ -179,6 +202,10 @@ public sealed partial class HlsStreamManager(
             var probe = await Ffmpeg.RunAsync(options.FfprobePath,
                 ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", sourceUrl], ct);
             var audioCodec = probe.StdOut.Trim().Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim().TrimEnd(',');
+            var dur = await Ffmpeg.RunAsync(options.FfprobePath,
+                ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", sourceUrl], ct);
+            if (double.TryParse(dur.StdOut.Trim().Split('\n')[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+                session.DurationSeconds = d;
             var audio = string.Equals(audioCodec, "aac", StringComparison.OrdinalIgnoreCase)
                 ? new[] { "-c:a", "copy" }
                 : new[] { "-c:a", "aac", "-b:a", "192k", "-ac", "2" };
