@@ -25,8 +25,17 @@ public class SubtitlesTests(ITestOutputHelper output)
 
         var uris = media.Select(m => Regex.Match(m.Value, "URI=\"([^\"]+)\"").Groups[1].Value).ToList();
         Assert.Equal(2, uris.Distinct().Count());
-        foreach (var (uri, i) in uris.Select((u, i) => (u, i)))
+        // Each EXT-X-MEDIA URI is a one-segment WebVTT playlist (what HLS players require); the segment is the .vtt.
+        async Task<string> VttUri(string playlistUri)
         {
+            var pl = await h.Http.GetStringAsync($"/stream/{h.Hash}/{playlistUri}");
+            HlsHarness.Save("subtitle-playlist-" + playlistUri.Replace('/', '-'), pl);
+            Assert.Contains("#EXT-X-ENDLIST", pl);
+            return "subtitles/" + pl.Split('\n').Select(l => l.Trim()).Single(l => l.EndsWith(".vtt"));
+        }
+        foreach (var (playlist, i) in uris.Select((u, i) => (u, i)))
+        {
+            var uri = await VttUri(playlist);
             var resp = await h.Http.GetAsync($"/stream/{h.Hash}/{uri}");
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
             var vtt = await resp.Content.ReadAsStringAsync();
@@ -38,8 +47,8 @@ public class SubtitlesTests(ITestOutputHelper output)
             var parse = await HlsHarness.RunAsync("ffmpeg", "-v", "error", "-y", "-i", path, "-f", "webvtt", Path.Combine(h.Dir, $"reparsed-{i}.vtt"));
             Assert.True(parse.Exit == 0 && parse.Err.Trim() == "", "ffmpeg could not parse " + uri + ": " + parse.Err);
         }
-        Assert.Contains("Hello world", await h.Http.GetStringAsync($"/stream/{h.Hash}/{uris[0]}"));
-        Assert.Contains("Bonjour le monde", await h.Http.GetStringAsync($"/stream/{h.Hash}/{uris[1]}"));
+        Assert.Contains("Hello world", await h.Http.GetStringAsync($"/stream/{h.Hash}/{await VttUri(uris[0])}"));
+        Assert.Contains("Bonjour le monde", await h.Http.GetStringAsync($"/stream/{h.Hash}/{await VttUri(uris[1])}"));
     }
 
     [Fact]

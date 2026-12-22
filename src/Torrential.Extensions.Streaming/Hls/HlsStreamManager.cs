@@ -84,7 +84,7 @@ public sealed partial class HlsStreamManager(
             var (name, lang) = SubtitleLabel(sel.Subtitles[i].Filename);
             sb.Append($"#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"{name}\"");
             if (lang is not null) sb.Append($",LANGUAGE=\"{lang}\"");
-            sb.Append($",DEFAULT=NO,AUTOSELECT=NO,URI=\"subtitles/{i}.vtt\"\n");
+            sb.Append($",DEFAULT=NO,AUTOSELECT=NO,URI=\"subtitles/{i}.m3u8\"\n");
         }
         sb.Append("#EXT-X-STREAM-INF:BANDWIDTH=8000000");
         if (sel.Subtitles.Count > 0) sb.Append(",SUBTITLES=\"subs\"");
@@ -241,6 +241,18 @@ public sealed partial class HlsStreamManager(
     }
 
     // ---- subtitles ----
+
+    /// <summary>One-segment WebVTT playlist that wraps subtitles/{n}.vtt, as HLS players require of a SUBTITLES rendition.</summary>
+    public async Task<string> GetSubtitlePlaylistAsync(InfoHash infoHash, int n)
+    {
+        var sel = await EnsurePreparedAsync(infoHash);
+        if (sel is null || n < 0 || n >= sel.Subtitles.Count) throw new KeyNotFoundException();
+        var duration = _sessions.TryGetValue(infoHash, out var s) && s.DurationSeconds > 0 ? s.DurationSeconds : 3600;
+        var secs = Math.Ceiling(duration);
+        return "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-PLAYLIST-TYPE:VOD\n" +
+            $"#EXT-X-TARGETDURATION:{secs.ToString(CultureInfo.InvariantCulture)}\n#EXT-X-MEDIA-SEQUENCE:0\n" +
+            $"#EXTINF:{duration.ToString("F3", CultureInfo.InvariantCulture)},\n{n}.vtt\n#EXT-X-ENDLIST\n";
+    }
 
     /// <summary>Returns the WebVTT file path for subtitle n, or null on timeout. Throws KeyNotFound if there is no such subtitle.</summary>
     public async Task<string?> GetSubtitleAsync(InfoHash infoHash, int n, CancellationToken ct)

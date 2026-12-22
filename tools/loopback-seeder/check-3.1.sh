@@ -29,12 +29,12 @@ run curl -s -D - -o $OUT/hls/master.m3u8 -w "master.m3u8 http=%{http_code} time=
 run cat $OUT/hls/master.m3u8
 run curl -s -o $OUT/hls/media.m3u8 -w "media.m3u8 http=%{http_code}\n" $HOST/stream/$H/media.m3u8
 run cat $OUT/hls/media.m3u8
+run curl -s -o $OUT/hls/subtitle-0.m3u8 -w "subtitles/0.m3u8 http=%{http_code}\n" $HOST/stream/$H/subtitles/0.m3u8
+run cat $OUT/hls/subtitle-0.m3u8
 run curl -s -o $OUT/hls/subtitle-0.vtt -w "subtitles/0.vtt http=%{http_code}\n" $HOST/stream/$H/subtitles/0.vtt
 run cat $OUT/hls/subtitle-0.vtt
 echo "# ffprobe on master URL" | tee -a $T
 ffprobe -v error -show_entries stream=index,codec_type,codec_name:stream_tags=language,title -of compact $HOST/stream/$H/master.m3u8 2>&1 | tee $OUT/ffprobe-output.txt | tee -a $T
-echo "# subtitle track probe of subtitle playlist group" >> $T
-ffprobe -v error -show_entries stream=codec_type,codec_name -of compact $HOST/stream/$H/subtitles/0.vtt 2>&1 | tee -a $OUT/ffprobe-output.txt | tee -a $T
 echo "# progress before far segment: $(progress)" | tee -a $T
 N=$(grep -c '^segments/' $OUT/hls/media.m3u8); echo "segments listed now: $N" | tee -a $T
 FAR=$(python3 -c "print('seg_%05d.ts' % 20)")

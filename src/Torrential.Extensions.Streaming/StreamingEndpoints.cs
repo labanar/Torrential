@@ -46,6 +46,13 @@ public static class StreamingEndpoints
             };
         });
 
+        g.MapGet("/subtitles/{n:int}.m3u8", async (string infoHash, int n, HlsStreamManager hls) =>
+        {
+            if (!TryHash(infoHash, out var hash)) return Results.BadRequest("Invalid info hash");
+            try { return Results.Text(await hls.GetSubtitlePlaylistAsync(hash, n), "application/vnd.apple.mpegurl"); }
+            catch (KeyNotFoundException) { return Results.NotFound(); }
+        });
+
         g.MapGet("/subtitles/{n:int}.vtt", async (string infoHash, int n, HttpContext ctx, HlsStreamManager hls) =>
         {
             if (!TryHash(infoHash, out var hash)) return Results.BadRequest("Invalid info hash");
