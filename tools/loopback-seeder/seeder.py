@@ -34,7 +34,8 @@ if not os.path.exists(mkv):
         "-c:v", "libx264", "-b:v", "700k", "-g", "50", "-pix_fmt", "yuv420p", "-c:a", "ac3", mkv], check=True)
     with open(srt, "w") as f:
         for i in range(0, a.seconds // 5):
-            f.write(f"{i+1}\n00:00:{(i*5)%60:02d},000 --> 00:00:{(i*5+3)%60:02d},000\nLine {i+1}\n\n")
+            t0, t1 = i * 5, i * 5 + 3
+            f.write(f"{i+1}\n00:{t0//60:02d}:{t0%60:02d},000 --> 00:{t1//60:02d}:{t1%60:02d},000\nLine {i+1}\n\n")
 
 PL = 16384
 files = [("Movie.2024.mkv", mkv), ("Movie.2024.en.srt", srt)]
@@ -91,12 +92,14 @@ def serve(s):
             if mid == 2: s.sendall(struct.pack(">IB", 1, 1))  # interested -> unchoke
             elif mid == 6:
                 idx, beg, l = struct.unpack(">III", msg[1:13])
+                if beg == 0: print("piece-request", idx, "t=%.2f" % (time.monotonic() - T0), flush=True)
                 throttle(l)
                 blk = data[idx*PL+beg: idx*PL+beg+l]
                 s.sendall(struct.pack(">IBII", 9 + len(blk), 7, idx, beg) + blk)
     except Exception: pass
     finally: s.close()
 
+T0 = time.monotonic()
 ls = socket.socket(); ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 ls.bind(("127.0.0.1", a.port)); ls.listen(16)
 open(os.path.join(a.workdir, "seeder.ready"), "w").write("ok")
