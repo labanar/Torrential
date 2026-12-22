@@ -3,7 +3,7 @@
 set -u
 OUT=$(mkdir -p "$1" && cd "$1" && pwd); REPO=$(cd "$(dirname "$0")/../.." && pwd)
 HOST=http://127.0.0.1:5199; SEED=$OUT/seed
-pkill -f "[s]eeder.py" ; pkill -f "[T]orrential.Web" ; sleep 1
+pgrep -x python3 | xargs -r kill; pgrep -x dotnet | xargs -r kill; sleep 1
 rm -rf "$OUT/data" "$OUT/hls" "$SEED/Movie.2024.torrent"; mkdir -p "$OUT/data" "$OUT/hls"
 setsid nohup python3 "$REPO/tools/loopback-seeder/seeder.py" "$SEED" --rate 400 --seconds 90 --port 6900 > "$OUT/seeder.log" 2>&1 < /dev/null &
 APP_DATA_PATH=$OUT/data ASPNETCORE_URLS=$HOST setsid nohup dotnet run --project "$REPO/src/Torrential.Web" --no-launch-profile > "$OUT/web-host.log" 2>&1 < /dev/null &
@@ -13,12 +13,16 @@ run() { echo "\$ $*" | tee -a $T; "$@" 2>&1 | tee -a $T; echo | tee -a $T; }
 progress() { curl -s $HOST/torrents | python3 -c "import sys,json; d=json.load(sys.stdin)['data'][0]; print('progress=%.3f bytes=%d/%d'%(d['progress'],d['bytesDownloaded'],d['totalSizeBytes']))"; }
 echo "# add torrent" | tee -a $T
 run curl -s -X POST -F "File=@$SEED/Movie.2024.torrent" -F SelectedFileIds=0 -F SelectedFileIds=1 $HOST/torrents/add
-run curl -s -X POST $HOST/stream/$H/prepare
+for i in $(seq 50); do curl -s $HOST/torrents | grep -qi "$H" && break; sleep 0.2; done
+for i in $(seq 50); do
+  code=$(curl -s -o $OUT/prepare.json -w "%{http_code}" -X POST $HOST/stream/$H/prepare); [ "$code" = 200 ] && break; sleep 0.2
+done
+echo "\$ curl -s -X POST $HOST/stream/$H/prepare  -> $code" | tee -a $T; cat $OUT/prepare.json | tee -a $T; echo | tee -a $T
 echo "# poll status until bufferReady" | tee -a $T
 for i in $(seq 100); do
   s=$(curl -s $HOST/stream/$H/status); p=$(progress 2>/dev/null)
-  echo "$(date +%T) $s $p" | tee -a $T
-  echo "$s" | grep -q '"bufferReady":true' && break; sleep 0.3
+  echo "$(date +%T.%N | cut -c1-12) $s $p" | tee -a $T
+  echo "$s" | grep -q '"bufferReady":true' && break; sleep 0.5
 done
 echo "# download progress at ready: $p" | tee -a $T
 run curl -s -D - -o $OUT/hls/master.m3u8 -w "master.m3u8 http=%{http_code} time=%{time_total}s\n" $HOST/stream/$H/master.m3u8
