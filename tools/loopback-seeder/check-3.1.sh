@@ -3,10 +3,10 @@
 set -u
 OUT=$(mkdir -p "$1" && cd "$1" && pwd); REPO=$(cd "$(dirname "$0")/../.." && pwd)
 HOST=http://127.0.0.1:5199; SEED=$OUT/seed
-pgrep -x python3 | xargs -r kill; pgrep -x dotnet | xargs -r kill; sleep 1
+pgrep -x python3 | xargs kill 2>/dev/null; pgrep -x dotnet | xargs kill 2>/dev/null; sleep 1
 rm -rf "$OUT/data" "$OUT/hls" "$SEED/Movie.2024.torrent"; mkdir -p "$OUT/data" "$OUT/hls"
-setsid nohup python3 "$REPO/tools/loopback-seeder/seeder.py" "$SEED" --rate 400 --seconds 90 --port 6900 > "$OUT/seeder.log" 2>&1 < /dev/null &
-APP_DATA_PATH=$OUT/data ASPNETCORE_URLS=$HOST setsid nohup dotnet run --project "$REPO/src/Torrential.Web" --no-launch-profile > "$OUT/web-host.log" 2>&1 < /dev/null &
+nohup python3 "$REPO/tools/loopback-seeder/seeder.py" "$SEED" --rate 400 --seconds 90 --port 6900 > "$OUT/seeder.log" 2>&1 < /dev/null &
+APP_DATA_PATH=$OUT/data ASPNETCORE_URLS=$HOST nohup dotnet run --project "$REPO/src/Torrential.Web" --no-launch-profile > "$OUT/web-host.log" 2>&1 < /dev/null &
 for i in $(seq 90); do curl -s -o /dev/null $HOST/torrents && [ -f "$SEED/Movie.2024.torrent" ] && break; sleep 1; done
 H=$(cat "$SEED/infohash.txt"); T=$OUT/curl-transcript.txt; : > $T
 run() { echo "\$ $*" | tee -a $T; "$@" 2>&1 | tee -a $T; echo | tee -a $T; }
@@ -21,7 +21,7 @@ echo "\$ curl -s -X POST $HOST/stream/$H/prepare  -> $code" | tee -a $T; cat $OU
 echo "# poll status until bufferReady" | tee -a $T
 for i in $(seq 100); do
   s=$(curl -s $HOST/stream/$H/status); p=$(progress 2>/dev/null)
-  echo "$(date +%T.%N | cut -c1-12) $s $p" | tee -a $T
+  echo "$(date +%T) $s $p" | tee -a $T
   echo "$s" | grep -q '"bufferReady":true' && break; sleep 0.5
 done
 echo "# download progress at ready: $p" | tee -a $T
