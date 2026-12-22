@@ -5,7 +5,7 @@ OUT=$(mkdir -p "$1" && cd "$1" && pwd); REPO=$(cd "$(dirname "$0")/../.." && pwd
 HOST=http://127.0.0.1:5199; SEED=$OUT/seed
 pkill -f seeder.py; pkill -f Torrential.Web; pkill -f "dotnet run"; sleep 1
 rm -rf "$OUT/data" "$OUT/hls" "$SEED/Movie.2024.torrent"; mkdir -p "$OUT/data" "$OUT/hls"
-nohup python3 "$REPO/tools/loopback-seeder/seeder.py" "$SEED" --rate 400 --seconds 90 --port 6900 > "$OUT/seeder.log" 2>&1 < /dev/null &
+nohup python3 "$REPO/tools/loopback-seeder/seeder.py" "$SEED" --rate 1500 --seconds 90 --port 6900 > "$OUT/seeder.log" 2>&1 < /dev/null &
 APP_DATA_PATH=$OUT/data ASPNETCORE_URLS=$HOST nohup dotnet run --project "$REPO/src/Torrential.Web" --no-launch-profile > "$OUT/web-host.log" 2>&1 < /dev/null &
 for i in $(seq 90); do curl -s -o /dev/null $HOST/torrents && [ -f "$SEED/Movie.2024.torrent" ] && break; sleep 1; done
 H=$(cat "$SEED/infohash.txt"); T=$OUT/curl-transcript.txt; : > $T
