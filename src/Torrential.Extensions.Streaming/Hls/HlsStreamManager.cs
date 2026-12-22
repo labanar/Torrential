@@ -55,11 +55,16 @@ public sealed partial class HlsStreamManager(
         if (!metaCache.TryGet(infoHash, out var meta)) return false;
         foreach (var f in sel.Subtitles)
             if (!source.PiecesPresent(meta, f, 0, f.FileSize)) return false;
+        // Same pieces the window front-loads: the first head pieces and the last tail pieces of the main file.
         var main = sel.MainFile;
-        var head = Math.Min(main.FileSize, StreamPieceWindow.DefaultHeadPieces * meta.PieceSize);
-        var tail = Math.Min(main.FileSize, StreamPieceWindow.DefaultTailPieces * meta.PieceSize);
-        return source.PiecesPresent(meta, main, 0, head)
-            && source.PiecesPresent(meta, main, main.FileSize - tail, tail);
+        var mainFirst = (int)(main.FileStartByte / meta.PieceSize);
+        var mainLast = (int)((main.FileStartByte + main.FileSize - 1) / meta.PieceSize);
+        var headEnd = Math.Min(mainLast, mainFirst + StreamPieceWindow.DefaultHeadPieces - 1);
+        var tailStart = Math.Max(mainFirst, mainLast - StreamPieceWindow.DefaultTailPieces + 1);
+        var headLength = Math.Min(main.FileSize, (headEnd + 1L) * meta.PieceSize - main.FileStartByte);
+        var tailOffset = Math.Max(0, tailStart * (long)meta.PieceSize - main.FileStartByte);
+        return source.PiecesPresent(meta, main, 0, headLength)
+            && source.PiecesPresent(meta, main, tailOffset, main.FileSize - tailOffset);
     }
 
     // ---- playlists ----
