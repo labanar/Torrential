@@ -22,6 +22,7 @@ using Torrential.Web.Api.Responses;
 using Torrential.Web.Api.Responses.Settings;
 using Torrential.Extensions.Indexing;
 using Torrential.Extensions.Indexing.Services;
+using Torrential.Extensions.Streaming;
 using Torrential.Web.Api.Responses.Torrents;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,7 @@ builder.Logging.ClearProviders();
 builder.Logging.AddSerilog(BuildLogger(builder.Configuration));
 builder.Services.AddTorrential();
 builder.Services.AddTorrentialIndexing(builder.Configuration);
+builder.Services.AddTorrentialStreaming();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddSignalR();
@@ -79,6 +81,7 @@ app.UseSwaggerUI();
 app.UseCors();
 app.MapHub<TorrentHub>("/torrents/hub");
 app.MapTorrentialIndexingEndpoints();
+app.MapTorrentialStreamingEndpoints();
 
 
 app.MapPost(

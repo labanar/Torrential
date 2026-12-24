@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<PieceReservationService>();
         services.AddSingleton<BitfieldManager>();
         services.AddSingleton<TorrentMetadataCache>();
+        services.AddSingleton<Torrential.Peers.Pieces.PiecePriorityWindow>();
         services.AddSingleton<PieceSelector>();
         services.AddSingleton<HandshakeService>();
         services.AddSingleton<SettingsManager>();
